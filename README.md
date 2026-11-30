@@ -16,7 +16,7 @@ A native Android app built with **Kotlin & Jetpack Compose** that turns any reci
 - **Theme & Font Gallery**: Compare all 7 fonts or all 7 color themes side-by-side and tap any card to apply it immediately.
 - **Saved Default Style**: Tap **Set Default** to persist your preferred theme, font, format, and dyslexia spacing boost via Android DataStore.
 - **Interactive Editor & Auto-Split**: Paste raw or copied PDF text and auto-split into ingredients and instructions, load the sample Flour Tortillas recipe, or edit any field with live preview.
-- **Native Print & Save PDF**: Uses Android's `PrintManager` and `PrintedPdfDocument` to print or export paginated US Letter, 4x6, or 3x5 recipe PDFs (automatically converting Midnight Kitchen to ink-saving light colors for print).
+- **Native Print & Save PDF**: Uses Android's `PrintManager` and `PrintedPdfDocument` to print or export paginated US Letter, 4x6, or 3x5 recipe PDFs (automatically converting Midnight Kitchen to ink-saving light colors for print)..
 
 ## Project Structure
 
