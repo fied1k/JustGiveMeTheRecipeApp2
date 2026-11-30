@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JustGiveMeTheRecipe</title>
+  <meta name="description" content="Turn any recipe webpage or pasted recipe text into a clean, printable recipe card or mobile-friendly cook view with color themes and dyslexia-friendly fonts." />
+  <meta property="og:title" content="JustGiveMeTheRecipe" />
+  <meta property="og:description" content="Turn any recipe webpage or pasted recipe text into a clean, printable recipe card or mobile-friendly cook view with color themes and dyslexia-friendly fonts." />
+  <meta property="og:type" content="website" />
+  <style>
+    @font-face { font-family: 'Lora'; src: url('/fonts/lora.ttf') format('truetype'); font-display: swap; }
+    @font-face { font-family: 'Plus Jakarta Sans'; src: url('/fonts/plus_jakarta_sans.ttf') format('truetype'); font-display: swap; }
+    @font-face { font-family: 'Roboto Slab'; src: url('/fonts/roboto_slab.ttf') format('truetype'); font-display: swap; }
+    @font-face { font-family: 'Andika'; src: url('/fonts/andika.ttf') format('truetype'); font-display: swap; }
+    @font-face { font-family: 'Atkinson Hyperlegible'; src: url('/fonts/atkinson_hyperlegible.ttf') format('truetype'); font-display: swap; }
+    @font-face { font-family: 'Lexend'; src: url('/fonts/lexend.ttf') format('truetype'); font-display: swap; }
+    @font-face { font-family: 'Open Sans'; src: url('/fonts/open_sans.ttf') format('truetype'); font-display: swap; }
+
+    :root {
+      --primary: #9E3B24;
+      --primary-container: #FBE7E1;
+      --secondary: #1D4E4E;
+      --stage-bg: #E9E4D9;
+      --surface: #FFFDF9;
+      --surface-variant: #F4F1EA;
+      --border: #D5CFC2;
+      --ink: #1F2421;
+      --muted: #555555;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--stage-bg);
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: 'Lora', Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-variant);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .nav-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 8px 13px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover { background: var(--surface-variant); }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: #85301C; border-color: #85301C; }
+
+    .btn-subtle {
+      background: var(--surface-variant);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .editor-pane {
+      width: 390px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stage-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .controls-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: #4A160B;
+    }
+
+    .control-select {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-variant);
+    }
+
+    .stage-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 20px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .readout {
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255, 253, 249, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+    }
+
+    .recipe-card {
+      width: 100%;
+      box-shadow: 0 8px 24px rgba(31, 36, 33, 0.10);
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .recipe-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .recipe-card-title {
+      margin: 0;
+      font-weight: 700;
+      line-height: 1.18;
+    }
+
+    .recipe-card-meta {
+      margin-top: 4px;
+      line-height: 1.3;
+    }
+
+    .recipe-card-badge {
+      font-weight: 700;
+      white-space: nowrap;
+      padding-top: 2px;
+    }
+
+    .recipe-card-rule {
+      height: 2px;
+      margin: 8px 0 11px;
+    }
+
+    .recipe-card-grid {
+      display: grid;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .section-heading {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding-bottom: 3px;
+      margin-bottom: 7px;
+      border-bottom: 1px solid;
+    }
+
+    .ing-list, .step-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ing-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .step-num {
+      font-weight: 700;
+      min-width: 18px;
+      flex-shrink: 0;
+    }
+
+    .step-subhead {
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .recipe-card-footer {
+      margin-top: 12px;
+      padding-top: 8px;
+      border-top: 1px solid;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-group label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field-input, .field-textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 13.5px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--ink);
+    }
+
+    .field-textarea {
+      resize: vertical;
+      min-height: 92px;
+      line-height: 1.45;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .status-note {
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: var(--surface-variant);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .gallery-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
+    .gallery-item {
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .gallery-caption {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .gallery-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1F2421;
+      color: #FFFDF9;
+      padding: 9px 16px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .toast.visible { opacity: 1; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .workspace { flex-direction: column; }
+      .editor-pane {
+        width: 100%;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .topbar { flex-wrap: wrap; }
+    }
+
+    @media print {
+      .topbar, .editor-pane, .controls-bar, .readout, .stage-actions, .toast {
+        display: none !important;
+      }
+      body, .stage-pane, .stage-scroll {
+        background: #FFFFFF !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      .recipe-card {
+        box-shadow: none !important;
+        break-after: page;
+        page-break-after: always;
+      }
+      .recipe-card.theme-midnight {
+        background: #FFFFFF !important;
+        color: #1F2421 !important;
+        border-color: #BBBBBB !important;
+      }
+      .recipe-card.theme-midnight * {
+        color: #1F2421 !important;
+        border-color: #BBBBBB !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>JustGiveMeTheRecipe</h1>
+      </div>
+      <nav class="nav-tabs" aria-label="Workspace views">
+        <button class="nav-tab active" data-tab="card" type="button">Recipe Card</button>
+        <button class="nav-tab" data-tab="edit" type="button">Import &amp; Edit</button>
+        <button class="nav-tab" data-tab="gallery" type="button">Themes &amp; Fonts</button>
+      </nav>
+      <div class="topbar-actions">
+        <a class="btn btn-subtle hidden" id="downloadApkBtn" href="/app-debug.apk" download="JustGiveMeTheRecipe-debug.apk">Android APK</a>
+        <button class="btn btn-primary" id="printBtn" type="button">Print / Save PDF</button>
+      </div>
+    </header>
+
+    <main class="workspace" id="studioView">
+      <aside class="editor-pane" id="editorPane">
+        <div class="field-group">
+          <label for="urlInput">Extract from Recipe URL</label>
+          <div class="url-row">
+            <input class="field-input" id="urlInput" type="url" placeholder="https://example.com/recipe..." />
+            <button class="btn btn-primary" id="extractUrlBtn" type="button">Extract</button>
+          </div>
+          <div class="status-note hidden" id="urlStatus"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="rawPaste">Paste Raw / PDF Text</label>
+          <textarea class="field-textarea" id="rawPaste" placeholder="Paste recipe text or copied PDF text here..."></textarea>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-subtle" id="autoSplitBtn" type="button">Auto-Split Pasted Text</button>
+            <button class="btn" id="loadSampleBtn" type="button">Load Sample Tortilla</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="titleInput">Recipe Title</label>
+          <input class="field-input" id="titleInput" type="text" />
+        </div>
+
+        <div class="row-2">
+          <div class="field-group">
+            <label for="timesInput">Prep / Cook / Total</label>
+            <input class="field-input" id="timesInput" type="text" />
+          </div>
+          <div class="field-group">
+            <label for="yieldInput">Yield / Servings</label>
+            <input class="field-input" id="yieldInput" type="text" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="ingredientsInput">Ingredients (one per line)</label>
+          <textarea class="field-textarea" id="ingredientsInput" rows="6"></textarea>
+        </div>
+
+        <div class="field-group">
+          <label for="stepsInput">Instructions (use **Heading** for sections)</label>
+          <textarea class="field-textarea" id="stepsInput" rows="8"></textarea>
+        </div>
+
+        <div class="field-group">
+          <label for="notesInput">Notes / Nutrition</label>
+          <textarea class="field-textarea" id="notesInput" rows="3"></textarea>
+        </div>
+      </aside>
+
+      <section class="stage-pane" id="cardPane">
+        <div class="controls-bar">
+          <div class="chip-group" id="formatChips"></div>
+          <select class="control-select" id="themeSelect" aria-label="Color Theme"></select>
+          <select class="control-select" id="fontSelect" aria-label="Font Family"></select>
+          <label class="toggle-label">
+            <input type="checkbox" id="dyslexiaToggle" />
+            <span>Dyslexia Boost</span>
+          </label>
+          <button class="btn" id="saveDefaultBtn" type="button">Set Default</button>
+        </div>
+
+        <div class="stage-scroll">
+          <div class="readout" id="readoutBar"></div>
+          <div id="cardsContainer" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:18px;"></div>
+          <div class="stage-actions" style="display:flex; gap:10px; margin-top:4px;">
+            <button class="btn btn-primary" id="stagePrintBtn" type="button">Print / Save PDF</button>
+            <button class="btn" id="refitBtn" type="button">Refit Layout</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="gallery-wrap hidden" id="galleryView">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+        <div class="chip-group">
+          <button class="chip active" data-gallery="fonts" type="button">Compare All Fonts</button>
+          <button class="chip" data-gallery="themes" type="button">Compare All Themes</button>
+        </div>
+        <span style="font-size:13px; color:var(--muted);">Click any card to apply its theme and font to your recipe.</span>
+      </div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const FORMATS = [
+      { id: 'size-phone', shortLabel: 'Phone Cook', fullLabel: 'Phone Cook View', wIn: 4.06, hIn: 7.08, maxFs: 16, minFs: 16, multiFs: 16, leftFrac: 1, singleCol: true, fixedIndex: false, maxPx: 460, radius: 18 },
+      { id: 'size-letter', shortLabel: 'US Letter', fullLabel: 'US Letter (8.5" x 11")', wIn: 8.5, hIn: 11.0, maxFs: 20, minFs: 9.5, multiFs: 11, leftFrac: 0.33, singleCol: false, fixedIndex: false, maxPx: 740, radius: 4 },
+      { id: 'size-4x6', shortLabel: '4x6 Card', fullLabel: '4x6 Index Card (6" x 4")', wIn: 6.0, hIn: 4.0, maxFs: 13, minFs: 10, multiFs: 10.5, leftFrac: 0.36, singleCol: false, fixedIndex: true, maxPx: 600, radius: 6 },
+      { id: 'size-3x5', shortLabel: '3x5 Card', fullLabel: '3x5 Index Card (5" x 3")', wIn: 5.0, hIn: 3.0, maxFs: 11.5, minFs: 9, multiFs: 9.5, leftFrac: 0.38, singleCol: false, fixedIndex: true, maxPx: 520, radius: 6 },
+    ];
+
+    const THEMES = [
+      { id: 'theme-classic', name: 'Classic Cream', badge: 'Warm Paper', bg: '#FFFDF9', ink: '#1F2421', muted: '#555555', accent: '#9E3B24', border: '#D8CFC0' },
+      { id: 'theme-editorial', name: 'Editorial Clean', badge: 'Crisp White', bg: '#FFFFFF', ink: '#1F2421', muted: '#4E5959', accent: '#1D4E4E', border: '#CFD8D8' },
+      { id: 'theme-soft-oat', name: 'Soft Oat (Low-Glare)', badge: 'Low-Glare / Dyslexia', bg: '#F8F1E3', ink: '#1C1E1C', muted: '#4D4A42', accent: '#24527A', border: '#DCD2BE' },
+      { id: 'theme-sage', name: 'Botanical Sage', badge: 'Soft Green', bg: '#F4F7F4', ink: '#1D2822', muted: '#495950', accent: '#2D6A4F', border: '#C9D8CD' },
+      { id: 'theme-terracotta', name: 'Heirloom Terracotta', badge: 'Parchment', bg: '#FBF5EE', ink: '#2B1E1A', muted: '#5E4C45', accent: '#A44227', border: '#E0CBB9' },
+      { id: 'theme-midnight', name: 'Midnight Kitchen', badge: 'Dark Mode', bg: '#1B2024', ink: '#ECEFF1', muted: '#B0BEC5', accent: '#E08E6D', border: '#323B42' },
+      { id: 'theme-mono', name: 'Ink-Saver Mono', badge: 'High Contrast', bg: '#FFFFFF', ink: '#000000', muted: '#222222', accent: '#000000', border: '#BBBBBB' },
+    ];
+
+    const FONTS = [
+      { id: 'font-serif', name: 'Classic Serif (Lora)', css: "'Lora', Georgia, serif", badge: 'Standard', widthFactor: 1.0 },
+      { id: 'font-sans', name: 'Editorial Sans (Jakarta)', css: "'Plus Jakarta Sans', system-ui, sans-serif", badge: 'Standard', widthFactor: 1.02 },
+      { id: 'font-slab', name: 'Modern Slab (Roboto Slab)', css: "'Roboto Slab', Georgia, serif", badge: 'Standard', widthFactor: 1.05 },
+      { id: 'font-opendyslexic', name: 'Andika (Dyslexia Literacy)', css: "'Andika', sans-serif", badge: 'Dyslexia-Friendly', widthFactor: 1.12 },
+      { id: 'font-atkinson', name: 'Atkinson Hyperlegible', css: "'Atkinson Hyperlegible', sans-serif", badge: 'Dyslexia-Friendly', widthFactor: 1.06 },
+      { id: 'font-lexend', name: 'Lexend', css: "'Lexend', sans-serif", badge: 'Dyslexia-Friendly', widthFactor: 1.10 },
+      { id: 'font-verdana', name: 'Open Sans (Wide Sans)', css: "'Open Sans', sans-serif", badge: 'Dyslexia-Friendly', widthFactor: 1.04 },
+    ];
+
+    function sampleTortillaRecipe() {
+      return {
+        title: 'Best Ever Homemade Flour Tortillas',
+        times: 'Prep: 25 mins | Rest: 15 mins | Cook: 25 mins',
+        yieldText: '16 tortillas',
+        ingredientsText: [
+          '3 cups all-purpose flour',
+          "1 tsp kosher salt (Morton's)",
+          '1 tsp baking powder',
+          '1/3 cup olive or vegetable oil',
+          '1 cup warm water',
+        ].join('\n'),
+        stepsText: [
+          '**By Hand:**',
+          'Combine flour, salt, and baking powder in a medium bowl.',
+          'Make a well, add oil and warm water, and stir from the bottom up into a shaggy ball.',
+          'Knead on a lightly floured surface 1-2 mins until smooth and no longer sticky.',
+          '**Shaping & Cooking:**',
+          'Divide into 16 equal portions, form smooth balls, flatten gently, cover, and rest 15+ mins.',
+          'Roll each ball into a 6-7 inch circle on a lightly floured surface. Separate with parchment.',
+          'Cook in a dry pan over medium heat 45-60 seconds until bubbles and golden spots form; flip 15-20 seconds.',
+          'Stack cooked tortillas in a covered container or damp towel to stay soft.',
+        ].join('\n'),
+        notes: '125 kcal | Store airtight 24 hrs at room temp, 1 wk refrigerated, or freeze separated with parchment.',
+      };
+    }
+
+    const state = {
+      recipe: sampleTortillaRecipe(),
+      formatId: localStorage.getItem('jgmtr_defaultFormat') || 'size-phone',
+      themeId: localStorage.getItem('jgmtr_defaultTheme') || 'theme-classic',
+      fontId: localStorage.getItem('jgmtr_defaultFont') || 'font-serif',
+      dyslexiaBoost: localStorage.getItem('jgmtr_dyslexiaBoost') === 'true',
+      tab: 'card',
+      galleryMode: 'fonts',
+    };
+
+    function getFormat() { return FORMATS.find(f => f.id === state.formatId) || FORMATS[0]; }
+    function getTheme(id) { return THEMES.find(t => t.id === (id || state.themeId)) || THEMES[0]; }
+    function getFont(id) { return FONTS.find(f => f.id === (id || state.fontId)) || FONTS[0]; }
+
+    function parseIngredients(text) {
+      return String(text || '').split(/\r?\n/).map(s => s.trim().replace(/^[-•*▪▫]\s*/, '')).filter(Boolean);
+    }
+
+    function parseSteps(text) {
+      const out = [];
+      let num = 1;
+      for (const raw of String(text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)) {
+        if (raw.startsWith('**') && raw.endsWith('**') && raw.length > 4) {
+          out.push({ kind: 'subhead', title: raw.slice(2, -2).trim() });
+        } else {
+          out.push({ kind: 'step', number: num++, text: raw.replace(/^\d+[.)]\s*/, '') });
+        }
+      }
+      return out;
+    }
+
+    function estimateLines(text, fontSizePt, maxWidthPt, charFactor) {
+      if (!text || maxWidthPt <= 10) return 1;
+      const charsPerLine = Math.max(8, maxWidthPt / (fontSizePt * 0.54 * charFactor));
+      return Math.max(1, Math.ceil((text.length * 1.12) / charsPerLine));
+    }
+
+    function paginateRecipe(recipe, format, font, dyslexiaBoost) {
+      const title = (recipe.title || '').trim() || 'Untitled Recipe';
+      const metaParts = [];
+      if ((recipe.times || '').trim()) metaParts.push(recipe.times.trim());
+      if ((recipe.yieldText || '').trim()) metaParts.push('Yield: ' + recipe.yieldText.trim());
+      const metaText = metaParts.join('  |  ');
+      const ingredients = parseIngredients(recipe.ingredientsText);
+      const steps = parseSteps(recipe.stepsText);
+      const notes = (recipe.notes || '').trim();
+
+      if (format.id === 'size-phone') {
+        return {
+          pages: [{ pageIndex: 1, totalPages: 1, title, metaText, singleCol: true, ingredientsHeading: 'Ingredients', ingredients, stepsHeading: 'Instructions', steps, notesFooter: notes || null }],
+          fontSizePt: 16,
+          lineHeight: dyslexiaBoost ? 1.62 : 1.5,
+          itemGapPx: dyslexiaBoost ? 8 : 6,
+          readout: 'Format: ' + format.fullLabel + '  |  Font: 16pt',
+        };
+      }
+
+      const padHIn = format.id === 'size-letter' ? 0.6 : format.id === 'size-4x6' ? 0.44 : 0.36;
+      const padVIn = format.id === 'size-letter' ? 0.5 : format.id === 'size-4x6' ? 0.36 : 0.28;
+      const usableW = (format.wIn - padHIn) * 72;
+      const usableH = (format.hIn - padVIn) * 72;
+      const charFactor = font.widthFactor * (dyslexiaBoost ? 1.09 : 1.0);
+      const colGap = format.id === 'size-letter' ? 14 : format.id === 'size-4x6' ? 11 : 9;
+      const leftW = (usableW - colGap) * format.leftFrac;
+      const rightW = (usableW - colGap) * (1 - format.leftFrac);
+
+      function lineHFor(s) {
+        let base = format.id === 'size-letter' ? (s >= 14.5 ? 1.44 : s >= 12 ? 1.36 : 1.26)
+          : format.id === 'size-4x6' ? (s >= 11 ? 1.32 : 1.26)
+          : (s >= 10 ? 1.28 : 1.22);
+        return dyslexiaBoost ? Math.max(base, 1.5) : base;
+      }
+
+      function estimateHeight(s) {
+        const lh = lineHFor(s);
+        const gap = s >= 14.5 ? 6 : s >= 11 ? 3.5 : 2;
+        const headerH = estimateLines(title, s * 1.4, usableW * 0.85, charFactor) * s * 1.4 * 1.15 + (metaText ? s * 0.84 * 1.3 + 4 : 0) + 12;
+        const secH = s * 0.85 * 1.35 + 6;
+        const ingH = secH + ingredients.reduce((acc, it) => acc + estimateLines(it, s * 0.96, leftW - 13, charFactor) * s * 0.96 * lh + gap, 0);
+        const stepH = secH + steps.reduce((acc, st) => {
+          const txt = st.kind === 'subhead' ? st.title : st.text;
+          return acc + estimateLines(txt, s * 0.96, rightW - (st.kind === 'subhead' ? 0 : 17), charFactor) * s * 0.96 * lh + gap;
+        }, 0);
+        const footH = notes ? estimateLines(notes, s * 0.82, usableW, charFactor) * s * 0.82 * 1.32 + 12 : 0;
+        return headerH + Math.max(ingH, stepH) + footH;
+      }
+
+      let chosen = null;
+      for (let s = format.maxFs; s >= format.minFs - 0.01; s = Math.round((s - 0.5) * 10) / 10) {
+        if (estimateHeight(s) <= usableH) { chosen = s; break; }
+      }
+
+      if (chosen != null || !format.fixedIndex) {
+        const fs = chosen ?? format.minFs;
+        const label = format.id === 'size-letter' ? '1 Page' : '1 Card';
+        return {
+          pages: [{ pageIndex: 1, totalPages: 1, title, metaText, singleCol: false, ingredientsHeading: 'Ingredients', ingredients, stepsHeading: 'Instructions', steps, notesFooter: notes || null }],
+          fontSizePt: fs,
+          lineHeight: lineHFor(fs),
+          itemGapPx: fs >= 12 ? 5 : 3,
+          readout: 'Format: ' + format.fullLabel + '  |  ' + label + '  |  Font: ' + fs + 'pt',
+        };
+      }
+
+      const fs = format.multiFs;
+      const lh = lineHFor(fs);
+      const gap = 2.5;
+      const cards = [];
+      function spawn(isFirst, singleCol) {
+        const c = { title: isFirst ? title : title + ' (cont.)', metaText: isFirst ? metaText : '', singleCol, ingredientsHeading: null, ingredients: [], stepsHeading: null, steps: [], notesFooter: null };
+        cards.push(c);
+        return c;
+      }
+      function cardH(c) {
+        const headerH = estimateLines(c.title, fs * 1.38, usableW * 0.78, charFactor) * fs * 1.38 * 1.15 + (c.metaText ? fs * 0.84 * 1.3 + 4 : 0) + 10;
+        const secH = fs * 0.85 * 1.35 + 6;
+        const ingH = c.ingredients.length ? secH + c.ingredients.reduce((a, it) => a + estimateLines(it, fs * 0.96, leftW - 13, charFactor) * fs * 0.96 * lh + gap, 0) : 0;
+        const colW = c.singleCol ? usableW : rightW;
+        const stepH = c.steps.length ? secH + c.steps.reduce((a, st) => a + estimateLines(st.kind === 'subhead' ? st.title : st.text, fs * 0.96, colW - 16, charFactor) * fs * 0.96 * lh + gap, 0) : 0;
+        const footH = c.notesFooter ? estimateLines(c.notesFooter, fs * 0.82, usableW, charFactor) * fs * 0.82 * 1.32 + 12 : 0;
+        return headerH + (c.singleCol ? ingH + stepH : Math.max(ingH, stepH)) + footH;
+      }
+
+      let active = spawn(true, false);
+      active.ingredientsHeading = 'Ingredients';
+      active.stepsHeading = 'Instructions';
+      for (const ing of ingredients) {
+        active.ingredients.push(ing);
+        if (cardH(active) > usableH && active.ingredients.length > 1) {
+          active.ingredients.pop();
+          active = spawn(false, false);
+          active.ingredientsHeading = 'Ingredients (cont.)';
+          active.stepsHeading = 'Instructions';
+          active.ingredients.push(ing);
+        }
+      }
+      let startedSteps = false;
+      for (const st of steps) {
+        active.steps.push(st);
+        if (cardH(active) > usableH && (active.steps.length > 1 || active.ingredients.length > 0)) {
+          active.steps.pop();
+          if (!active.steps.length && active.ingredients.length) {
+            active.stepsHeading = null;
+            active.singleCol = true;
+          }
+          active = spawn(false, true);
+          active.stepsHeading = startedSteps ? 'Instructions (cont.)' : 'Instructions';
+          active.steps.push(st);
+        }
+        if (st.kind === 'step') startedSteps = true;
+      }
+      if (notes) {
+        active.notesFooter = notes;
+        if (cardH(active) > usableH) {
+          active.notesFooter = null;
+          active = spawn(false, true);
+          active.notesFooter = notes;
+        }
+      }
+      const total = cards.length;
+      const pages = cards.map((c, i) => ({ ...c, pageIndex: i + 1, totalPages: total }));
+      return {
+        pages,
+        fontSizePt: fs,
+        lineHeight: lh,
+        itemGapPx: 3,
+        readout: 'Format: ' + format.fullLabel + '  |  ' + total + ' Cards (Auto-Split)  |  Font: ' + fs + 'pt',
+      };
+    }
+
+    function buildCardElement(page, format, theme, font, fontSizePt, lineHeight, itemGapPx, dyslexiaBoost, compact) {
+      const card = document.createElement('article');
+      card.className = 'recipe-card ' + theme.id;
+      const basePx = Math.max(compact ? 11 : 12, fontSizePt * (compact ? 0.92 : 1.08));
+      card.style.maxWidth = compact ? '100%' : format.maxPx + 'px';
+      card.style.background = theme.bg;
+      card.style.color = theme.ink;
+      card.style.border = '1.5px solid ' + theme.border;
+      card.style.borderRadius = format.radius + 'px';
+      card.style.padding = compact ? '14px 16px' : (format.id === 'size-phone' ? '22px 22px' : '18px 22px');
+      card.style.fontFamily = font.css;
+      card.style.letterSpacing = dyslexiaBoost ? '0.035em' : 'normal';
+
+      const header = document.createElement('div');
+      header.className = 'recipe-card-header';
+      const headLeft = document.createElement('div');
+      const h2 = document.createElement('h2');
+      h2.className = 'recipe-card-title';
+      h2.textContent = page.title;
+      h2.style.color = theme.accent;
+      h2.style.fontSize = (basePx * 1.38) + 'px';
+      headLeft.appendChild(h2);
+
+      if (page.metaText) {
+        const meta = document.createElement('div');
+        meta.className = 'recipe-card-meta';
+        meta.textContent = page.metaText;
+        meta.style.color = theme.muted;
+        meta.style.fontSize = (basePx * 0.84) + 'px';
+        headLeft.appendChild(meta);
+      }
+      header.appendChild(headLeft);
+
+      if (page.totalPages > 1) {
+        const badge = document.createElement('div');
+        badge.className = 'recipe-card-badge';
+        badge.textContent = 'Card ' + page.pageIndex + ' of ' + page.totalPages;
+        badge.style.color = theme.accent;
+        badge.style.fontSize = (basePx * 0.78) + 'px';
+        header.appendChild(badge);
+      }
+      card.appendChild(header);
+
+      const rule = document.createElement('div');
+      rule.className = 'recipe-card-rule';
+      rule.style.background = theme.accent;
+      card.appendChild(rule);
+
+      const body = document.createElement('div');
+      body.className = 'recipe-card-grid';
+      const hasIng = page.ingredientsHeading && page.ingredients.length > 0;
+      const hasSteps = page.stepsHeading && page.steps.length > 0;
+      body.style.gridTemplateColumns = page.singleCol || !hasIng || !hasSteps
+        ? '1fr'
+        : Math.round(format.leftFrac * 100) + '% 1fr';
+
+      if (hasIng) {
+        const sec = document.createElement('div');
+        const sh = document.createElement('div');
+        sh.className = 'section-heading';
+        sh.textContent = page.ingredientsHeading;
+        sh.style.color = theme.accent;
+        sh.style.borderColor = theme.border;
+        sh.style.fontSize = (basePx * 0.82) + 'px';
+        sec.appendChild(sh);
+
+        const ul = document.createElement('ul');
+        ul.className = 'ing-list';
+        ul.style.gap = itemGapPx + 'px';
+        for (const ing of page.ingredients) {
+          const li = document.createElement('li');
+          li.className = 'ing-item';
+          li.style.fontSize = (basePx * 0.96) + 'px';
+          li.style.lineHeight = String(lineHeight);
+          const dot = document.createElement('span');
+          dot.textContent = '•';
+          dot.style.color = theme.accent;
+          const span = document.createElement('span');
+          span.textContent = ing;
+          li.append(dot, span);
+          ul.appendChild(li);
+        }
+        sec.appendChild(ul);
+        body.appendChild(sec);
+      }
+
+      if (hasSteps) {
+        const sec = document.createElement('div');
+        const sh = document.createElement('div');
+        sh.className = 'section-heading';
+        sh.textContent = page.stepsHeading;
+        sh.style.color = theme.accent;
+        sh.style.borderColor = theme.border;
+        sh.style.fontSize = (basePx * 0.82) + 'px';
+        sec.appendChild(sh);
+
+        const ol = document.createElement('ol');
+        ol.className = 'step-list';
+        ol.style.gap = itemGapPx + 'px';
+        for (const st of page.steps) {
+          const li = document.createElement('li');
+          li.style.fontSize = (basePx * 0.96) + 'px';
+          li.style.lineHeight = String(lineHeight);
+          if (st.kind === 'subhead') {
+            li.className = 'step-subhead';
+            li.style.color = theme.accent;
+            li.textContent = st.title;
+          } else {
+            li.className = 'step-item';
+            const num = document.createElement('span');
+            num.className = 'step-num';
+            num.style.color = theme.accent;
+            num.textContent = st.number + '.';
+            const txt = document.createElement('span');
+            txt.textContent = st.text;
+            li.append(num, txt);
+          }
+          ol.appendChild(li);
+        }
+        sec.appendChild(ol);
+        body.appendChild(sec);
+      }
+      card.appendChild(body);
+
+      if (page.notesFooter) {
+        const foot = document.createElement('div');
+        foot.className = 'recipe-card-footer';
+        foot.style.borderColor = theme.border;
+        foot.style.color = theme.muted;
+        foot.style.fontSize = (basePx * 0.82) + 'px';
+        foot.style.lineHeight = '1.35';
+        foot.textContent = page.notesFooter;
+        card.appendChild(foot);
+      }
+
+      return card;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('visible'), 2200);
+    }
+
+    function syncEditorInputs() {
+      document.getElementById('titleInput').value = state.recipe.title;
+      document.getElementById('timesInput').value = state.recipe.times;
+      document.getElementById('yieldInput').value = state.recipe.yieldText;
+      document.getElementById('ingredientsInput').value = state.recipe.ingredientsText;
+      document.getElementById('stepsInput').value = state.recipe.stepsText;
+      document.getElementById('notesInput').value = state.recipe.notes;
+    }
+
+    function renderCards() {
+      const format = getFormat();
+      const theme = getTheme();
+      const font = getFont();
+      const result = paginateRecipe(state.recipe, format, font, state.dyslexiaBoost);
+      document.getElementById('readoutBar').textContent = result.readout;
+
+      const container = document.getElementById('cardsContainer');
+      container.replaceChildren();
+      for (const page of result.pages) {
+        container.appendChild(
+          buildCardElement(page, format, theme, font, result.fontSizePt, result.lineHeight, result.itemGapPx, state.dyslexiaBoost, false)
+        );
+      }
+    }
+
+    function renderGallery() {
+      const grid = document.getElementById('galleryGrid');
+      grid.replaceChildren();
+      const fmt = FORMATS[2];
+      const items = state.galleryMode === 'fonts'
+        ? FONTS.map(f => ({ theme: getTheme(), font: f, label: f.name, tag: f.badge }))
+        : THEMES.map(t => ({ theme: t, font: getFont(), label: t.name, tag: t.badge }));
+
+      for (const entry of items) {
+        const wrap = document.createElement('div');
+        wrap.className = 'gallery-item';
+        const cap = document.createElement('div');
+        cap.className = 'gallery-caption';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = entry.label;
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'gallery-tag';
+        tagSpan.textContent = entry.tag;
+        cap.append(nameSpan, tagSpan);
+
+        const res = paginateRecipe(state.recipe, fmt, entry.font, state.dyslexiaBoost);
+        const card = buildCardElement(res.pages[0], fmt, entry.theme, entry.font, res.fontSizePt, res.lineHeight, res.itemGapPx, state.dyslexiaBoost, true);
+        wrap.append(cap, card);
+        wrap.addEventListener('click', () => {
+          state.themeId = entry.theme.id;
+          state.fontId = entry.font.id;
+          document.getElementById('themeSelect').value = state.themeId;
+          document.getElementById('fontSelect').value = state.fontId;
+          setTab('card');
+          renderCards();
+          showToast('Applied ' + entry.theme.name + ' + ' + entry.font.name);
+        });
+        grid.appendChild(wrap);
+      }
+    }
+
+    function setTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll('.nav-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+      const studio = document.getElementById('studioView');
+      const gallery = document.getElementById('galleryView');
+      const editorPane = document.getElementById('editorPane');
+      const cardPane = document.getElementById('cardPane');
+
+      if (tab === 'gallery') {
+        studio.classList.add('hidden');
+        gallery.classList.remove('hidden');
+        renderGallery();
+      } else {
+        gallery.classList.add('hidden');
+        studio.classList.remove('hidden');
+        const isNarrow = window.innerWidth <= 900;
+        if (isNarrow) {
+          editorPane.classList.toggle('hidden', tab !== 'edit');
+          cardPane.classList.toggle('hidden', tab !== 'card');
+        } else {
+          editorPane.classList.remove('hidden');
+          cardPane.classList.remove('hidden');
+        }
+        renderCards();
+      }
+    }
+
+    const formatChips = document.getElementById('formatChips');
+    for (const fmt of FORMATS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip' + (fmt.id === state.formatId ? ' active' : '');
+      btn.textContent = fmt.shortLabel;
+      btn.addEventListener('click', () => {
+        state.formatId = fmt.id;
+        formatChips.querySelectorAll('.chip').forEach((c, idx) => c.classList.toggle('active', FORMATS[idx].id === fmt.id));
+        renderCards();
+      });
+      formatChips.appendChild(btn);
+    }
+
+    const themeSelect = document.getElementById('themeSelect');
+    for (const t of THEMES) {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.name;
+      themeSelect.appendChild(opt);
+    }
+    themeSelect.value = state.themeId;
+    themeSelect.addEventListener('change', () => { state.themeId = themeSelect.value; renderCards(); });
+
+    const fontSelect = document.getElementById('fontSelect');
+    for (const f of FONTS) {
+      const opt = document.createElement('option');
+      opt.value = f.id;
+      opt.textContent = f.name;
+      fontSelect.appendChild(opt);
+    }
+    fontSelect.value = state.fontId;
+    fontSelect.addEventListener('change', () => { state.fontId = fontSelect.value; renderCards(); });
+
+    const dyslexiaToggle = document.getElementById('dyslexiaToggle');
+    dyslexiaToggle.checked = state.dyslexiaBoost;
+    dyslexiaToggle.addEventListener('change', () => { state.dyslexiaBoost = dyslexiaToggle.checked; renderCards(); });
+
+    document.getElementById('saveDefaultBtn').addEventListener('click', () => {
+      localStorage.setItem('jgmtr_defaultFormat', state.formatId);
+      localStorage.setItem('jgmtr_defaultTheme', state.themeId);
+      localStorage.setItem('jgmtr_defaultFont', state.fontId);
+      localStorage.setItem('jgmtr_dyslexiaBoost', String(state.dyslexiaBoost));
+      showToast('Saved current theme, font, and format as default.');
+    });
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('[data-gallery]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.galleryMode = btn.dataset.gallery;
+        document.querySelectorAll('[data-gallery]').forEach(b => b.classList.toggle('active', b === btn));
+        renderGallery();
+      });
+    });
+
+    const bindInput = (id, key) => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        state.recipe[key] = e.target.value;
+        renderCards();
+      });
+    };
+    bindInput('titleInput', 'title');
+    bindInput('timesInput', 'times');
+    bindInput('yieldInput', 'yieldText');
+    bindInput('ingredientsInput', 'ingredientsText');
+    bindInput('stepsInput', 'stepsText');
+    bindInput('notesInput', 'notes');
+
+    document.getElementById('autoSplitBtn').addEventListener('click', () => {
+      const raw = document.getElementById('rawPaste').value;
+      const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) { showToast('Paste recipe text first to auto-split.'); return; }
+      const title = lines[0];
+      const ings = [];
+      const steps = [];
+      let mode = 'ing';
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^(instructions|directions|method|preparation)/i.test(line)) { mode = 'steps'; continue; }
+        if (/^ingredients/i.test(line)) { mode = 'ing'; continue; }
+        if (mode === 'ing' && line.length < 95) ings.push(line);
+        else { mode = 'steps'; steps.push(line); }
+      }
+      state.recipe = { ...state.recipe, title, ingredientsText: ings.join('\n'), stepsText: steps.join('\n') };
+      syncEditorInputs();
+      renderCards();
+      showToast('Split pasted text into ingredients and steps.');
+    });
+
+    document.getElementById('loadSampleBtn').addEventListener('click', () => {
+      state.recipe = sampleTortillaRecipe();
+      syncEditorInputs();
+      renderCards();
+      showToast('Loaded sample Flour Tortillas recipe.');
+    });
+
+    document.getElementById('extractUrlBtn').addEventListener('click', async () => {
+      const url = document.getElementById('urlInput').value.trim();
+      const status = document.getElementById('urlStatus');
+      if (!url) {
+        status.textContent = 'Enter or paste a recipe URL first.';
+        status.classList.remove('hidden');
+        return;
+      }
+      status.textContent = 'Extracting recipe...';
+      status.classList.remove('hidden');
+      try {
+        const resp = await fetch('/api/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Could not extract recipe.');
+        if (data.mode === 'parsed') {
+          state.recipe = data.recipe;
+          syncEditorInputs();
+          renderCards();
+          status.textContent = 'Extracted "' + data.recipe.title + '"';
+          showToast('Extracted recipe: ' + data.recipe.title);
+        } else {
+          document.getElementById('rawPaste').value = data.rawText || '';
+          state.recipe = { ...state.recipe, title: data.title || state.recipe.title };
+          syncEditorInputs();
+          renderCards();
+          status.textContent = 'No structured recipe schema found — loaded page text into Raw Paste.';
+          showToast('Loaded page text into Raw Paste for cleanup.');
+        }
+      } catch (err) {
+        status.textContent = err.message || 'Failed to fetch recipe URL.';
+      }
+    });
+
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+    document.getElementById('stagePrintBtn').addEventListener('click', () => window.print());
+    document.getElementById('refitBtn').addEventListener('click', () => {
+      renderCards();
+      showToast('Refit complete.');
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.tab !== 'gallery') setTab(state.tab);
+    });
+
+    // Show Android APK button only when served locally with a compiled APK
+    fetch('/app-debug.apk', { method: 'HEAD' })
+      .then(res => {
+        if (res.ok) document.getElementById('downloadApkBtn').classList.remove('hidden');
+      })
+      .catch(() => {});
+
+    syncEditorInputs();
+    setTab('card');
+  </script>
+</body>
+</html>

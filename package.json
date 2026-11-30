@@ -1,0 +1,13 @@
+{
+  "name": "justgivemetherecipe-preview",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "start": "node dev-server.mjs",
+    "build": "node -e \"console.log('Static web assets ready in public/')\"",
+    "build:android": "gradle assembleDebug",
+    "lint": "node --check dev-server.mjs && node --check api/extract.js"
+  }
+}
