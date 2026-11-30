@@ -84,7 +84,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if ((req.method === "GET" || req.method === "HEAD") && pathname === "/app-debug.apk") {
-    fs.stat(APK_PATH, (err, stats) => {
+    const publicApkPath = path.join(PUBLIC_DIR, "app-debug.apk");
+    const resolvedApk = fs.existsSync(APK_PATH) ? APK_PATH : publicApkPath;
+    fs.stat(resolvedApk, (err, stats) => {
       if (err || !stats.isFile()) {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
         res.end("Debug APK not built yet.");
@@ -98,7 +100,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "HEAD") {
         res.end();
       } else {
-        fs.createReadStream(APK_PATH).pipe(res);
+        fs.createReadStream(resolvedApk).pipe(res);
       }
     });
     return;

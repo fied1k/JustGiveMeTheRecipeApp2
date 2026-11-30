@@ -499,7 +499,7 @@
         <button class="nav-tab" data-tab="gallery" type="button">Themes &amp; Fonts</button>
       </nav>
       <div class="topbar-actions">
-        <a class="btn btn-subtle hidden" id="downloadApkBtn" href="/app-debug.apk" download="JustGiveMeTheRecipe-debug.apk">Android APK</a>
+        <a class="btn btn-subtle" id="downloadApkBtn" href="/app-debug.apk" download="JustGiveMeTheRecipe-debug.apk">Android APK</a>
         <a class="btn btn-subtle" id="chromeExtBtn" href="https://github.com/fied1k/JustGiveMeTheRecipe_ext" target="_blank" rel="noopener noreferrer">Chrome Extension</a>
         <button class="btn btn-primary" id="printBtn" type="button">Print / Save PDF</button>
       </div>
@@ -1200,13 +1200,6 @@
     window.addEventListener('resize', () => {
       if (state.tab !== 'gallery') setTab(state.tab);
     });
-
-    // Show Android APK button only when served locally with a compiled APK
-    fetch('/app-debug.apk', { method: 'HEAD' })
-      .then(res => {
-        if (res.ok) document.getElementById('downloadApkBtn').classList.remove('hidden');
-      })
-      .catch(() => {});
 
     syncEditorInputs();
     setTab('card');
