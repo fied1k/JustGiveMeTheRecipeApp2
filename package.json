@@ -9,5 +9,8 @@
     "build": "node -e \"console.log('Static web assets ready in public/')\"",
     "build:android": "gradle assembleDebug",
     "lint": "node --check dev-server.mjs && node --check api/extract.js"
+  },
+  "dependencies": {
+    "@vercel/speed-insights": "^2.1.1"
   }
 }
