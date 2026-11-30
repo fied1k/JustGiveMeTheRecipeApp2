@@ -1,0 +1,6 @@
+{
+  "name": "JustGiveMeTheRecipe",
+  "description": "Turn any recipe webpage or pasted recipe text into a clean, printable recipe card or mobile-friendly cook view with color themes and dyslexia-friendly fonts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

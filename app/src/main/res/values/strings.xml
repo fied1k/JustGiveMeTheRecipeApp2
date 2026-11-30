@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JustGiveMeTheRecipe</string>
+
+    <!-- Navigation -->
+    <string name="nav_card">Recipe Card</string>
+    <string name="nav_edit">Import &amp; Edit</string>
+    <string name="nav_gallery">Themes &amp; Fonts</string>
+
+    <!-- Actions & Controls -->
+    <string name="action_print_pdf">Print / Save PDF</string>
+    <string name="action_refit">Refit</string>
+    <string name="action_style">Style</string>
+    <string name="action_set_default">Set Default</string>
+    <string name="action_saved_default">Saved ✓</string>
+    <string name="action_extract_url">Extract Recipe</string>
+    <string name="action_extracting">Extracting…</string>
+    <string name="action_auto_split">Auto-Split Pasted Text</string>
+    <string name="action_load_sample">Load Sample Tortilla</string>
+    <string name="action_apply_style">Apply Style</string>
+
+    <!-- Labels -->
+    <string name="label_format_size">Format / Size</string>
+    <string name="label_color_theme">Color Theme</string>
+    <string name="label_font_family">Font Family</string>
+    <string name="label_standard_fonts">Standard Fonts</string>
+    <string name="label_dyslexia_fonts">Dyslexia-Friendly Fonts</string>
+    <string name="label_dyslexia_boost">Dyslexia Spacing Boost</string>
+    <string name="label_dyslexia_boost_desc">Increases letter spacing and line height for easier scanning</string>
+    <string name="label_import_url">Extract from Recipe URL</string>
+    <string name="hint_recipe_url">https://example.com/recipe…</string>
+    <string name="label_raw_paste">Paste Raw / PDF Text</string>
+    <string name="hint_raw_paste">Paste recipe text or copied PDF text here…</string>
+    <string name="label_recipe_title">Recipe Title</string>
+    <string name="label_times">Prep / Cook / Total</string>
+    <string name="label_yield">Yield / Servings</string>
+    <string name="label_ingredients">Ingredients (one per line)</string>
+    <string name="label_instructions">Instructions (one step per line, use **Heading** for sections)</string>
+    <string name="label_notes">Notes / Nutrition</string>
+
+    <!-- Card Sections -->
+    <string name="section_ingredients">Ingredients</string>
+    <string name="section_ingredients_cont">Ingredients (cont.)</string>
+    <string name="section_instructions">Instructions</string>
+    <string name="section_instructions_cont">Instructions (cont.)</string>
+    <string name="section_notes">Notes &amp; Nutrition</string>
+    <string name="untitled_recipe">Untitled Recipe</string>
+
+    <!-- Gallery -->
+    <string name="gallery_view_all_fonts">Compare All Fonts</string>
+    <string name="gallery_view_all_themes">Compare All Themes</string>
+    <string name="gallery_view_single">Single Preview</string>
+    <string name="gallery_tap_hint">Tap any card to apply its theme and font to your recipe</string>
+
+    <!-- Accessibility -->
+    <string name="cd_print_pdf">Print or save recipe card as PDF</string>
+    <string name="cd_style_controls">Open theme, font, and format controls</string>
+    <string name="cd_refit_layout">Refit recipe card typography and pagination</string>
+    <string name="cd_clear_url">Clear URL input</string>
+    <string name="cd_close_sheet">Close style sheet</string>
+    <string name="cd_share_tip">Tip for sharing from Chrome</string>
+</resources>
