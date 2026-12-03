@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: RecipeStudioViewModel by viewModels {
         RecipeStudioViewModel.Factory(
             preferencesRepository = RecipePreferencesRepository(applicationContext),
-            webFetcher = RecipeWebFetcher()
+            webFetcher = RecipeWebFetcher(applicationContext)
         )
     }
 

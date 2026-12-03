@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,7 +126,7 @@ fun StudioScreen(
                             selected = state.activeTab == StudioTab.CARD,
                             onClick = { viewModel.selectTab(StudioTab.CARD) },
                             icon = {
-                                Icon(Icons.Rounded.MenuBook, contentDescription = null)
+                                Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null)
                             },
                             label = { Text(stringResource(R.string.nav_card)) },
                             modifier = Modifier.testTag("nav_tab_card")
@@ -165,7 +165,7 @@ fun StudioScreen(
                         NavigationRailItem(
                             selected = state.activeTab == StudioTab.CARD,
                             onClick = { viewModel.selectTab(StudioTab.CARD) },
-                            icon = { Icon(Icons.Rounded.MenuBook, contentDescription = null) },
+                            icon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null) },
                             label = { Text(stringResource(R.string.nav_card)) },
                             modifier = Modifier.testTag("rail_tab_card")
                         )
