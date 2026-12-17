@@ -2,6 +2,18 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.2.4-android] - 2026-12-16
+
+### Fixed
+- 4x6 and 3x5 index cards in the preview had different heights because height followed content. Fixed index cards now keep their true paper aspect ratio (6:4 and 5:3), so every card in an auto-split set renders the same size.
+
+### Verified
+- On an Android 17 emulator, card spacing is constant across all cards: 4x6 (4 cards) and 3x5 (6 cards).
+
+### Changed
+- Bumped `versionName` to `1.2.4` and `versionCode` to 7; web preview `package.json` aligned to `1.2.4`.
+- Rebuilt the downloadable `public/app-debug.apk`.
+
 ## [1.2.3-android] - 2026-12-16
 
 ### Fixed

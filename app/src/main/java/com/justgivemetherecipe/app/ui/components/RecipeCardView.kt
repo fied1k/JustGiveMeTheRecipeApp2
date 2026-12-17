@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -99,10 +100,20 @@ fun RecipeCardView(
             CardFormat.US_LETTER -> 680.dp
         }
 
+        // Fixed index cards (4x6 / 3x5) keep their true paper aspect ratio so every card in a
+        // set renders the same size regardless of how much text it holds.
+        val cardWidth = if (maxWidth < maxCardWidth) maxWidth else maxCardWidth
+        val fixedMinHeight = if (format.isFixedIndexCard) {
+            cardWidth * (format.heightInches / format.widthInches)
+        } else {
+            0.dp
+        }
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = maxCardWidth),
+                .widthIn(max = maxCardWidth)
+                .heightIn(min = fixedMinHeight),
             shape = RoundedCornerShape(cornerRadius),
             color = palette.cardBg,
             border = BorderStroke(1.5.dp, palette.border),
