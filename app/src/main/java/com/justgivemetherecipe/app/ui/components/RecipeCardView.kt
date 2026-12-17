@@ -64,6 +64,10 @@ fun RecipeCardView(
                 val targetW = 460f
                 (availableWidthDp / targetW).coerceIn(0.76f, 1.05f)
             }
+            format == CardFormat.INDEX_5X7 -> {
+                val targetW = 520f
+                (availableWidthDp / targetW).coerceIn(0.72f, 1.05f)
+            }
             else -> {
                 val targetW = 410f
                 (availableWidthDp / targetW).coerceIn(0.80f, 1.05f)
@@ -77,7 +81,7 @@ fun RecipeCardView(
 
         val cornerRadius = when (format) {
             CardFormat.PHONE_COOK -> 18.dp
-            CardFormat.INDEX_4X6, CardFormat.INDEX_3X5 -> 6.dp
+            CardFormat.INDEX_4X6, CardFormat.INDEX_3X5, CardFormat.INDEX_5X7 -> 6.dp
             CardFormat.US_LETTER -> 4.dp
         }
         val padH = when (format) {
@@ -85,22 +89,25 @@ fun RecipeCardView(
             CardFormat.US_LETTER -> (20f * scale).coerceAtLeast(14f).dp
             CardFormat.INDEX_4X6 -> (16f * scale).coerceAtLeast(12f).dp
             CardFormat.INDEX_3X5 -> (14f * scale).coerceAtLeast(11f).dp
+            CardFormat.INDEX_5X7 -> (18f * scale).coerceAtLeast(12f).dp
         }
         val padV = when (format) {
             CardFormat.PHONE_COOK -> 20.dp
             CardFormat.US_LETTER -> (18f * scale).coerceAtLeast(14f).dp
             CardFormat.INDEX_4X6 -> (14f * scale).coerceAtLeast(11f).dp
             CardFormat.INDEX_3X5 -> (12f * scale).coerceAtLeast(10f).dp
+            CardFormat.INDEX_5X7 -> (16f * scale).coerceAtLeast(11f).dp
         }
 
         val maxCardWidth = when (format) {
             CardFormat.PHONE_COOK -> 460.dp
             CardFormat.INDEX_3X5 -> 520.dp
             CardFormat.INDEX_4X6 -> 580.dp
+            CardFormat.INDEX_5X7 -> 640.dp
             CardFormat.US_LETTER -> 680.dp
         }
 
-        // Fixed index cards (4x6 / 3x5) keep their true paper aspect ratio so every card in a
+        // Fixed index cards (4x6 / 3x5 / 5x7) keep their true paper aspect ratio so every card in a
         // set renders the same size regardless of how much text it holds.
         val cardWidth = if (maxWidth < maxCardWidth) maxWidth else maxCardWidth
         val fixedMinHeight = if (format.isFixedIndexCard) {

@@ -58,7 +58,7 @@ object CardPaginator {
             )
         }
 
-        // Index Cards (4x6 and 3x5): strive for 1 readable card, auto-split if needed
+        // Index Cards (4x6, 3x5 and 5x7): strive for 1 readable card, auto-split if needed
         val maxContentHeightPt = usableCardHeightPt(format)
         var fitSize: Float? = null
         var s = format.maxFsPt
@@ -123,7 +123,11 @@ object CardPaginator {
     ): List<CardPage> {
         val usableWidthPt = usableCardWidthPt(format)
         val usableHeightPt = usableCardHeightPt(format)
-        val colGapPt = if (format == CardFormat.INDEX_4X6) 11f else 9f
+        val colGapPt = when (format) {
+            CardFormat.INDEX_5X7 -> 12f
+            CardFormat.INDEX_4X6 -> 11f
+            else -> 9f
+        }
         val leftWidthPt = (usableWidthPt - colGapPt) * format.leftColFraction
         val rightWidthPt = (usableWidthPt - colGapPt) * (1f - format.leftColFraction)
         val boostWidthFactor = if (dyslexiaBoost) 1.09f else 1.0f
@@ -299,6 +303,7 @@ object CardPaginator {
             CardFormat.US_LETTER -> 14f
             CardFormat.INDEX_4X6 -> 11f
             CardFormat.INDEX_3X5 -> 9f
+            CardFormat.INDEX_5X7 -> 12f
             CardFormat.PHONE_COOK -> 0f
         }
         val leftW = (usableW - colGap) * format.leftColFraction
@@ -337,6 +342,7 @@ object CardPaginator {
             CardFormat.US_LETTER -> 0.60f
             CardFormat.INDEX_4X6 -> 0.44f
             CardFormat.INDEX_3X5 -> 0.36f
+            CardFormat.INDEX_5X7 -> 0.50f
             CardFormat.PHONE_COOK -> 0.42f
         }
         return (format.widthInches - padHInches) * 72f
@@ -347,6 +353,7 @@ object CardPaginator {
             CardFormat.US_LETTER -> 0.50f
             CardFormat.INDEX_4X6 -> 0.36f
             CardFormat.INDEX_3X5 -> 0.28f
+            CardFormat.INDEX_5X7 -> 0.40f
             CardFormat.PHONE_COOK -> 0.42f
         }
         return (format.heightInches - padVInches) * 72f
@@ -361,6 +368,7 @@ object CardPaginator {
             }
             CardFormat.INDEX_4X6 -> if (sizePt >= 11f) 1.32f else 1.26f
             CardFormat.INDEX_3X5 -> if (sizePt >= 10f) 1.28f else 1.22f
+            CardFormat.INDEX_5X7 -> if (sizePt >= 12f) 1.34f else 1.28f
             CardFormat.PHONE_COOK -> 1.50f
         }
         return if (dyslexiaBoost) max(base, 1.50f) else base
@@ -374,6 +382,7 @@ object CardPaginator {
         }
         CardFormat.INDEX_4X6 -> if (sizePt >= 11f) 3f else 2f
         CardFormat.INDEX_3X5 -> if (sizePt >= 10f) 2.5f else 1.5f
+        CardFormat.INDEX_5X7 -> if (sizePt >= 12f) 3.5f else 2.5f
         CardFormat.PHONE_COOK -> 6f
     }
 

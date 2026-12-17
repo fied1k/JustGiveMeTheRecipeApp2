@@ -67,6 +67,19 @@ enum class CardFormat(
         leftColFraction = 0.38f,
         isSingleColumn = false,
         isFixedIndexCard = true
+    ),
+    INDEX_5X7(
+        id = "size-5x7",
+        shortLabel = "5x7 Card",
+        fullLabel = "5x7 Index Card (7\" x 5\")",
+        widthInches = 7.0f,
+        heightInches = 5.0f,
+        maxFsPt = 15f,
+        minFsPt = 11f,
+        multiFsPt = 12f,
+        leftColFraction = 0.34f,
+        isSingleColumn = false,
+        isFixedIndexCard = true
     );
 
     companion object {

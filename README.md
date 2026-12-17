@@ -1,6 +1,6 @@
 # JustGiveMeTheRecipe (Android)
 
-**Version:** 1.2.4 (Android Branch) — `targetSdk` 37 (Android 17), `compileSdk` 37.2, `minSdk` 26
+**Version:** 1.3.0 (Android Branch) — `targetSdk` 37 (Android 17), `compileSdk` 37.2, `minSdk` 26
 
 A native Android app built with **Kotlin & Jetpack Compose** that turns any recipe webpage or pasted recipe text into a clean, printable recipe card or mobile-friendly cook view.
 
@@ -12,6 +12,7 @@ A native Android app built with **Kotlin & Jetpack Compose** that turns any reci
   - **US Letter** (`8.5" x 11"`, auto-scaled 1-page print layout)
   - **4x6 Index Card** (`6" x 4"`, auto-fit and multi-card auto-split)
   - **3x5 Index Card** (`5" x 3"`, auto-fit and multi-card auto-split)
+  - **5x7 Index Card** (`7" x 5"`, auto-fit and multi-card auto-split)
 - **7 Color Themes & 7 Bundled Offline Fonts**: Includes `Classic Cream`, `Editorial Clean`, `Soft Oat (Low-Glare)`, `Botanical Sage`, `Heirloom Terracotta`, `Midnight Kitchen`, and `Ink-Saver Mono`, paired with bundled `.ttf` fonts including dyslexia-friendly options (**Atkinson Hyperlegible**, **Lexend**, **Andika**, and **Open Sans**) alongside serif, sans, and slab styles plus a **Dyslexia Spacing Boost** toggle.
 - **Theme & Font Gallery**: Compare all 7 fonts or all 7 color themes side-by-side and tap any card to apply it immediately.
 - **Saved Recipes**: Save your favorite parsed recipes to local storage, rename them, and organize them neatly into custom folders with warning dialogs for duplicate recipes.

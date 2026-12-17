@@ -2,6 +2,16 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.3.0-android] - 2026-12-16
+
+### Added
+- **5x7 Index Card** format (`7" x 5"`, landscape) with auto-fit and multi-card auto-split, available in the format cycler and the Style Controls sheet.
+- Native print / PDF support for 5x7 using a custom `5000 x 7000` mil media size (Android has no built-in 5x7 constant).
+
+### Changed
+- Bumped `versionName` to `1.3.0` and `versionCode` to 8; web preview `package.json` aligned to `1.3.0`.
+- Rebuilt the downloadable `public/app-debug.apk`.
+
 ## [1.2.4-android] - 2026-12-16
 
 ### Fixed

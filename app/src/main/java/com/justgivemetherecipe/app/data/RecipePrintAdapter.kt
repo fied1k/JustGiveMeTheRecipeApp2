@@ -42,6 +42,8 @@ object RecipePrinter {
         val mediaSize = when (format) {
             CardFormat.INDEX_4X6 -> PrintAttributes.MediaSize.NA_INDEX_4X6.asLandscape()
             CardFormat.INDEX_3X5 -> PrintAttributes.MediaSize.NA_INDEX_3X5.asLandscape()
+            // No platform constant exists for 5x7, so define it (sizes are in mils: 5000 x 7000)
+            CardFormat.INDEX_5X7 -> PrintAttributes.MediaSize("na_index_5x7", "Index 5x7", 5000, 7000).asLandscape()
             CardFormat.US_LETTER, CardFormat.PHONE_COOK -> PrintAttributes.MediaSize.NA_LETTER
         }
         val attrs = PrintAttributes.Builder()
@@ -172,11 +174,13 @@ private class RecipePrintAdapter(
 
         val marginH = when (format) {
             CardFormat.INDEX_3X5 -> 12f
+            CardFormat.INDEX_5X7 -> 20f
             CardFormat.INDEX_4X6 -> 16f
             else -> 28f
         }
         val marginV = when (format) {
             CardFormat.INDEX_3X5 -> 10f
+            CardFormat.INDEX_5X7 -> 18f
             CardFormat.INDEX_4X6 -> 14f
             else -> 24f
         }
