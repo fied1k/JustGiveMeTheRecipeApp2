@@ -2,6 +2,19 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.2-android] - 2026-11-29
+
+### Added
+- Local JSON storage for saving, renaming, and deleting recipes.
+- "Saved" tab with custom folder organization and duplicate recipe warnings.
+- Six-Pointed Yellow Star icon (`SixPointedStar`) in the top app bar and bottom navigation for tracking and saving the current recipe.
+- Headless `WebView` anti-bot fallback logic in `RecipeWebFetcher.kt` to successfully extract JSON-LD from websites protected by Cloudflare WAF (HTTP 403 Forbidden).
+- Quick Format cycler button in the top app bar (US Letter, 4x6, 3x5, Phone View).
+
+### Changed
+- Removed cluttered "Sticky format & style bar" from the Phone App `PreviewTab` to maximize screen real estate for the recipe card view.
+- Overhauled the `GalleryTab` ("Themes & Fonts") UI to show a clean set of filter chips for choosing fonts and colors with a single interactive live recipe card preview instead of a massive scrolling grid.
+
 ## [1.1-android] - 2026-11-29
 
 ### Added

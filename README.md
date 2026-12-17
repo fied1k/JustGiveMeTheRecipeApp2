@@ -1,6 +1,6 @@
 # JustGiveMeTheRecipe (Android)
 
-**Version:** 1.1 (Android Branch)
+**Version:** 1.2 (Android Branch)
 
 A native Android app built with **Kotlin & Jetpack Compose** that turns any recipe webpage or pasted recipe text into a clean, printable recipe card or mobile-friendly cook view.
 
@@ -14,6 +14,7 @@ A native Android app built with **Kotlin & Jetpack Compose** that turns any reci
   - **3x5 Index Card** (`5" x 3"`, auto-fit and multi-card auto-split)
 - **7 Color Themes & 7 Bundled Offline Fonts**: Includes `Classic Cream`, `Editorial Clean`, `Soft Oat (Low-Glare)`, `Botanical Sage`, `Heirloom Terracotta`, `Midnight Kitchen`, and `Ink-Saver Mono`, paired with bundled `.ttf` fonts including dyslexia-friendly options (**Atkinson Hyperlegible**, **Lexend**, **Andika**, and **Open Sans**) alongside serif, sans, and slab styles plus a **Dyslexia Spacing Boost** toggle.
 - **Theme & Font Gallery**: Compare all 7 fonts or all 7 color themes side-by-side and tap any card to apply it immediately.
+- **Saved Recipes**: Save your favorite parsed recipes to local storage, rename them, and organize them neatly into custom folders with warning dialogs for duplicate recipes.
 - **Saved Default Style**: Tap **Set Default** to persist your preferred theme, font, format, and dyslexia spacing boost via Android DataStore.
 - **Interactive Editor & Auto-Split**: Paste raw or copied PDF text and auto-split into ingredients and instructions, load the sample Flour Tortillas recipe, or edit any field with live preview.
 - **Native Print & Save PDF**: Uses Android's `PrintManager` and `PrintedPdfDocument` to print or export paginated US Letter, 4x6, or 3x5 recipe PDFs (automatically converting Midnight Kitchen to ink-saving light colors for print)..
@@ -21,6 +22,6 @@ A native Android app built with **Kotlin & Jetpack Compose** that turns any reci
 ## Project Structure
 
 - `app/src/main/java/com/justgivemetherecipe/app/MainActivity.kt` — Edge-to-edge host activity, Android `ACTION_SEND` Share Sheet handler, and native print launcher
-- `app/src/main/java/com/justgivemetherecipe/app/data/` — `RecipeParser` (JSON-LD & raw text auto-split), `RecipeWebFetcher` (Jsoup URL extraction), `CardPaginator` (auto-fit & multi-card splitting), `RecipePreferencesRepository` (DataStore), and `RecipePrintAdapter` (native PDF printing)
-- `app/src/main/java/com/justgivemetherecipe/app/ui/` — Material 3 theme, bundled font families, `RecipeStudioViewModel`, `RecipeCardView`, `StyleControlsSheet`, and adaptive screens (`PreviewTab`, `EditorTab`, `GalleryTab`, `StudioScreen`)
+- `app/src/main/java/com/justgivemetherecipe/app/data/` — `RecipeParser` (JSON-LD & raw text auto-split), `RecipeWebFetcher` (Jsoup URL extraction + WebView Anti-Bot fallback), `CardPaginator` (auto-fit & multi-card splitting), `RecipePreferencesRepository` (DataStore), `RecipeStorageRepository` (Local Saved Recipes JSON), and `RecipePrintAdapter` (native PDF printing)
+- `app/src/main/java/com/justgivemetherecipe/app/ui/` — Material 3 theme, bundled font families, `RecipeStudioViewModel`, `RecipeCardView`, `StyleControlsSheet`, and adaptive screens (`PreviewTab`, `EditorTab`, `GalleryTab`, `SavedTab`, `StudioScreen`)
 - `app/src/main/res/font/` — Bundled offline `.ttf` font files
