@@ -14,8 +14,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Print
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,11 +32,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +89,7 @@ fun StudioScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = stringResource(R.string.app_name),
+                            text = "${stringResource(R.string.app_name)} v1.2",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
@@ -91,14 +97,24 @@ fun StudioScreen(
                         )
                     },
                     actions = {
+                        TextButton(
+                            onClick = { viewModel.cycleFormat() },
+                            modifier = Modifier.testTag("topbar_format_button")
+                        ) {
+                            Text(
+                                text = state.format.shortLabel,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        val isSaved by viewModel.isCurrentRecipeSaved.collectAsState()
                         IconButton(
-                            onClick = { showStyleSheet = true },
-                            modifier = Modifier.testTag("topbar_style_button")
+                            onClick = { viewModel.saveCurrentRecipe() },
+                            modifier = Modifier.testTag("topbar_save_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Palette,
-                                contentDescription = stringResource(R.string.cd_style_controls),
-                                tint = MaterialTheme.colorScheme.onSurface
+                                imageVector = SixPointedStar,
+                                contentDescription = "Save Recipe",
+                                tint = if (isSaved) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurface
                             )
                         }
                         IconButton(
@@ -149,6 +165,19 @@ fun StudioScreen(
                             label = { Text(stringResource(R.string.nav_gallery)) },
                             modifier = Modifier.testTag("nav_tab_gallery")
                         )
+                        NavigationBarItem(
+                            selected = state.activeTab == StudioTab.SAVED,
+                            onClick = { viewModel.selectTab(StudioTab.SAVED) },
+                            icon = {
+                                Icon(
+                                    imageVector = SixPointedStar,
+                                    contentDescription = null,
+                                    tint = if (state.activeTab == StudioTab.SAVED) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            label = { Text("Saved") },
+                            modifier = Modifier.testTag("nav_tab_saved")
+                        )
                     }
                 }
             }
@@ -183,6 +212,19 @@ fun StudioScreen(
                             label = { Text(stringResource(R.string.nav_gallery)) },
                             modifier = Modifier.testTag("rail_tab_gallery")
                         )
+                        NavigationRailItem(
+                            selected = state.activeTab == StudioTab.SAVED,
+                            onClick = { viewModel.selectTab(StudioTab.SAVED) },
+                            icon = { 
+                                Icon(
+                                    imageVector = SixPointedStar,
+                                    contentDescription = null,
+                                    tint = if (state.activeTab == StudioTab.SAVED) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant
+                                ) 
+                            },
+                            label = { Text("Saved") },
+                            modifier = Modifier.testTag("rail_tab_saved")
+                        )
                     }
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
@@ -211,11 +253,8 @@ fun StudioScreen(
                             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             PreviewTab(
                                 state = state,
-                                onSelectFormat = viewModel::selectFormat,
-                                onOpenStyleSheet = { showStyleSheet = true },
                                 onRefit = viewModel::refitLayout,
                                 onPrint = onPrintRecipe,
-                                onSaveDefault = viewModel::saveCurrentAsDefault,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -223,11 +262,8 @@ fun StudioScreen(
                         when (state.activeTab) {
                             StudioTab.CARD -> PreviewTab(
                                 state = state,
-                                onSelectFormat = viewModel::selectFormat,
-                                onOpenStyleSheet = { showStyleSheet = true },
                                 onRefit = viewModel::refitLayout,
-                                onPrint = onPrintRecipe,
-                                onSaveDefault = viewModel::saveCurrentAsDefault
+                                onPrint = onPrintRecipe
                             )
                             StudioTab.EDIT -> EditorTab(
                                 state = state,
@@ -247,10 +283,15 @@ fun StudioScreen(
                             )
                             StudioTab.GALLERY -> GalleryTab(
                                 state = state,
-                                onSelectViewMode = viewModel::selectGalleryViewMode,
                                 onSelectGalleryFormat = viewModel::selectGalleryFormat,
-                                onToggleDyslexiaBoost = viewModel::setDyslexiaBoost,
                                 onApplyStyle = viewModel::applyStyleFromGallery
+                            )
+                            StudioTab.SAVED -> SavedTab(
+                                savedRecipes = viewModel.savedRecipes,
+                                onLoadRecipe = viewModel::loadSavedRecipe,
+                                onDeleteRecipe = viewModel::deleteSavedRecipe,
+                                onRenameRecipe = viewModel::renameSavedRecipe,
+                                onMoveRecipe = viewModel::moveSavedRecipe
                             )
                         }
                     }
@@ -273,5 +314,46 @@ fun StudioScreen(
                 onDismiss = { showStyleSheet = false }
             )
         }
+
+        if (state.showDuplicateWarning) {
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissDuplicateWarning() },
+                title = { Text("Duplicate Recipe") },
+                text = { Text("A recipe with the title \"${state.recipe.title}\" already exists. Do you want to overwrite it or save as a duplicate?") },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.saveCurrentRecipe(overwriteDuplicate = true) }) {
+                        Text("Overwrite")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.dismissDuplicateWarning() }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
     }
 }
+
+val SixPointedStar: ImageVector
+    get() = ImageVector.Builder(
+        name = "SixPointedStar",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).path(fill = SolidColor(Color.Black)) {
+        moveTo(12f, 2f)
+        lineTo(14.89f, 7f)
+        lineTo(20.66f, 7f)
+        lineTo(17.77f, 12f)
+        lineTo(20.66f, 17f)
+        lineTo(14.89f, 17f)
+        lineTo(12f, 22f)
+        lineTo(9.11f, 17f)
+        lineTo(3.34f, 17f)
+        lineTo(6.23f, 12f)
+        lineTo(3.34f, 7f)
+        lineTo(9.11f, 7f)
+        close()
+    }.build()

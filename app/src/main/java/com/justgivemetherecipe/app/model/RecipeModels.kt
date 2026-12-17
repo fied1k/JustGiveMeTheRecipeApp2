@@ -238,6 +238,8 @@ sealed interface RecipeStepItem {
 }
 
 data class RecipeData(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val folder: String = "All Recipes",
     val title: String = "",
     val times: String = "",
     val yieldText: String = "",
@@ -317,5 +319,6 @@ enum class GalleryViewMode {
 enum class StudioTab {
     CARD,
     EDIT,
-    GALLERY
+    GALLERY,
+    SAVED
 }

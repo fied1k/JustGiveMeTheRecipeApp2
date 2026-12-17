@@ -50,11 +50,8 @@ import com.justgivemetherecipe.app.ui.viewmodel.StudioUiState
 @Composable
 fun PreviewTab(
     state: StudioUiState,
-    onSelectFormat: (CardFormat) -> Unit,
-    onOpenStyleSheet: () -> Unit,
     onRefit: () -> Unit,
     onPrint: () -> Unit,
-    onSaveDefault: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -62,105 +59,6 @@ fun PreviewTab(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Sticky compact format & style bar
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
-            shadowElevation = 1.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Format quick chips
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CardFormat.entries.forEach { fmt ->
-                        FilterChip(
-                            selected = state.format == fmt,
-                            onClick = { onSelectFormat(fmt) },
-                            label = { Text(fmt.shortLabel) },
-                            modifier = Modifier.testTag("format_chip_${fmt.id}")
-                        )
-                    }
-                }
-
-                // Theme/Font summary trigger + Set Default + Refit
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = onOpenStyleSheet,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("open_style_controls_button")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(Color(state.theme.cardBgHex))
-                                .border(1.dp, Color(state.theme.borderHex), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(state.theme.accentHex))
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "${state.theme.displayName} · ${state.font.displayName.substringBefore(" (")}",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onSaveDefault,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("quick_save_default_button")
-                    ) {
-                        Icon(
-                            imageVector = if (state.defaultSavedFeedback) {
-                                Icons.Rounded.BookmarkAdded
-                            } else {
-                                Icons.Rounded.BookmarkBorder
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(
-                                if (state.defaultSavedFeedback) R.string.action_saved_default
-                                else R.string.action_set_default
-                            ),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-            }
-        }
 
         // Scrollable card stage
         LazyColumn(

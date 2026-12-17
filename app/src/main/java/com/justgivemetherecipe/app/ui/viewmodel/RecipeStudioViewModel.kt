@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.justgivemetherecipe.app.data.CardPaginator
 import com.justgivemetherecipe.app.data.RecipeParser
 import com.justgivemetherecipe.app.data.RecipePreferencesRepository
+import com.justgivemetherecipe.app.data.RecipeStorageRepository
 import com.justgivemetherecipe.app.data.RecipeWebFetcher
 import com.justgivemetherecipe.app.data.WebFetchResult
 import com.justgivemetherecipe.app.model.CardFormat
@@ -22,7 +23,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 data class StudioUiState(
     val recipe: RecipeData = RecipeParser.sampleTortillaRecipe(),
@@ -37,6 +42,7 @@ data class StudioUiState(
     val galleryFormat: CardFormat = CardFormat.INDEX_4X6,
     val urlImportState: UrlImportState = UrlImportState.Idle,
     val defaultSavedFeedback: Boolean = false,
+    val showDuplicateWarning: Boolean = false,
     val snackbarMessage: String? = null,
     val paginated: PaginatedCardResult = CardPaginator.paginate(
         recipe = RecipeParser.sampleTortillaRecipe(),
@@ -48,11 +54,17 @@ data class StudioUiState(
 
 class RecipeStudioViewModel(
     private val preferencesRepository: RecipePreferencesRepository,
-    private val webFetcher: RecipeWebFetcher
+    private val webFetcher: RecipeWebFetcher,
+    private val storageRepository: RecipeStorageRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
+    val savedRecipes = storageRepository.savedRecipes
+
+    val isCurrentRecipeSaved: StateFlow<Boolean> = combine(_uiState, savedRecipes) { state, saved ->
+        saved.any { it.id == state.recipe.id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
     init {
         viewModelScope.launch {
@@ -184,6 +196,13 @@ class RecipeStudioViewModel(
         }
     }
 
+    fun cycleFormat() {
+        val formats = CardFormat.entries
+        val currentIdx = formats.indexOf(_uiState.value.format)
+        val nextIdx = (currentIdx + 1) % formats.size
+        selectFormat(formats[nextIdx])
+    }
+
     fun refitLayout() {
         _uiState.update { current ->
             current.recalculatePagination().copy(
@@ -287,13 +306,59 @@ class RecipeStudioViewModel(
         )
     }
 
+    fun saveCurrentRecipe(overwriteDuplicate: Boolean = false) {
+        viewModelScope.launch {
+            val success = storageRepository.saveRecipe(uiState.value.recipe, overwriteDuplicate)
+            if (success) {
+                _uiState.update { it.copy(snackbarMessage = "Recipe saved successfully.", showDuplicateWarning = false) }
+            } else {
+                _uiState.update { it.copy(showDuplicateWarning = true) }
+            }
+        }
+    }
+
+    fun dismissDuplicateWarning() {
+        _uiState.update { it.copy(showDuplicateWarning = false) }
+    }
+
+    fun deleteSavedRecipe(recipe: RecipeData) {
+        viewModelScope.launch {
+            storageRepository.deleteRecipe(recipe)
+            _uiState.update { it.copy(snackbarMessage = "Recipe deleted.") }
+        }
+    }
+
+    fun renameSavedRecipe(recipe: RecipeData, newTitle: String) {
+        viewModelScope.launch {
+            val updated = recipe.copy(title = newTitle)
+            storageRepository.saveRecipe(updated, overwriteDuplicate = true)
+        }
+    }
+
+    fun moveSavedRecipe(recipe: RecipeData, newFolder: String) {
+        viewModelScope.launch {
+            val updated = recipe.copy(folder = newFolder)
+            storageRepository.saveRecipe(updated, overwriteDuplicate = true)
+        }
+    }
+
+    fun loadSavedRecipe(recipe: RecipeData) {
+        _uiState.update {
+            it.copy(
+                recipe = recipe,
+                activeTab = StudioTab.CARD
+            ).recalculatePagination()
+        }
+    }
+
     class Factory(
         private val preferencesRepository: RecipePreferencesRepository,
-        private val webFetcher: RecipeWebFetcher
+        private val webFetcher: RecipeWebFetcher,
+        private val storageRepository: RecipeStorageRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return RecipeStudioViewModel(preferencesRepository, webFetcher) as T
+            return RecipeStudioViewModel(preferencesRepository, webFetcher, storageRepository) as T
         }
     }
 }
