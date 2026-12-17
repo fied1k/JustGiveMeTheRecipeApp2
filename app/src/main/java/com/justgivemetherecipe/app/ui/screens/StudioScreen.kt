@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +65,12 @@ fun StudioScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showStyleSheet by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+    }
 
     // Return to Recipe Card from secondary tabs on back press
     BackHandler(enabled = state.activeTab != StudioTab.CARD) {
@@ -89,7 +96,7 @@ fun StudioScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "${stringResource(R.string.app_name)} v1.2",
+                            text = "${stringResource(R.string.app_name)} v$versionName",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,

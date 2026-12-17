@@ -2,6 +2,18 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.2.3-android] - 2026-12-16
+
+### Fixed
+- Top app bar showed a stale hardcoded "v1.2"; it now reads `versionName` from the installed package so it always matches the build.
+
+### Verified
+- Smoke-tested on an Android 17 (API 37) emulator with `targetSdk` 37: launch, edge-to-edge insets, tab navigation, URL recipe extraction, and the system print dialog all work with no crashes.
+
+### Changed
+- Bumped `versionName` to `1.2.3` and `versionCode` to 6; web preview `package.json` aligned to `1.2.3`.
+- Rebuilt the downloadable `public/app-debug.apk`.
+
 ## [1.2.2-android] - 2026-12-16
 
 ### Changed

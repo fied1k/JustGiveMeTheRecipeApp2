@@ -1,6 +1,6 @@
 # JustGiveMeTheRecipe (Android)
 
-**Version:** 1.2.2 (Android Branch) — `targetSdk` 37 (Android 17), `compileSdk` 37.2, `minSdk` 26
+**Version:** 1.2.3 (Android Branch) — `targetSdk` 37 (Android 17), `compileSdk` 37.2, `minSdk` 26
 
 A native Android app built with **Kotlin & Jetpack Compose** that turns any recipe webpage or pasted recipe text into a clean, printable recipe card or mobile-friendly cook view.
 
