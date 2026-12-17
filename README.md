@@ -1,6 +1,6 @@
 # JustGiveMeTheRecipe (Android)
 
-**Version:** 1.2 (Android Branch)
+**Version:** 1.2.1 (Android Branch)
 
 A native Android app built with **Kotlin & Jetpack Compose** that turns any recipe webpage or pasted recipe text into a clean, printable recipe card or mobile-friendly cook view.
 

@@ -2,6 +2,20 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.2.1-android] - 2026-12-16
+
+### Changed
+- Updated Kotlin Compose plugin to `2.5.0` (was `2.4.21`).
+- Updated `androidx.core:core-ktx` to `1.20.0` (was `1.19.1`).
+- Updated Compose BOM to `2026.12.00` (was `2026.11.01`).
+- Gradle wrapper (`9.9.4`) and Android Gradle Plugin (`9.5.3`) verified at latest stable.
+- Web preview `package.json` version aligned to `1.2.1`; installed missing `@vercel/speed-insights` `2.1.1`.
+- Rebuilt the downloadable `public/app-debug.apk` with the updated toolchain (`versionName` `1.2.1`, `versionCode` 4).
+
+### Tooling
+- Verified on Node.js `26.15.0` and npm `12.2.3`.
+- Added `node_modules/`, `releases/`, and `*.zip` to `.gitignore`.
+
 ## [1.2-android] - 2026-11-29
 
 ### Added

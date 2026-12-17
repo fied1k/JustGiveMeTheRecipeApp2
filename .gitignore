@@ -9,3 +9,8 @@ local.properties
 *.iml
 .idea/
 .DS_Store
+
+# Node, release archives
+node_modules/
+releases/
+*.zip
