@@ -2,6 +2,14 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.2.2-android] - 2026-12-16
+
+### Changed
+- Raised `targetSdk` to `37` (Android 17) from `36`.
+- Raised `compileSdkMinor` to `2` (Android SDK 37.2) from `1`.
+- Bumped `versionName` to `1.2.2` and `versionCode` to 5; web preview `package.json` aligned to `1.2.2`.
+- Rebuilt the downloadable `public/app-debug.apk` targeting API 37.
+
 ## [1.2.1-android] - 2026-12-16
 
 ### Changed

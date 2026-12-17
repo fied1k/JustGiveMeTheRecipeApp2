@@ -6,14 +6,14 @@ plugins {
 android {
     namespace = "com.justgivemetherecipe.app"
     compileSdk = 37
-    compileSdkMinor = 1
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.justgivemetherecipe.app"
         minSdk = 26
-        targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1"
+        targetSdk = 37
+        versionCode = 5
+        versionName = "1.2.2"
     }
 
     signingConfigs {
