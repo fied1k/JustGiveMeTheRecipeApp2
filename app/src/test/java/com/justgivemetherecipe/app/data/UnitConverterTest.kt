@@ -59,6 +59,24 @@ class UnitConverterTest {
     }
 
     @Test
+    fun recognizesMortonBrandAfterKosherSalt() {
+        for (name in listOf(
+            "kosher salt (Morton's)",
+            "kosher salt (Morton\u2019s)",
+            "kosher salt (Morton)",
+            "kosher salt, Morton",
+            "Morton\u2019s kosher salt"
+        )) {
+            assertEquals("≈ 4.8 g $name", UnitConverter.convertLine("1 tsp $name", UnitMode.METRIC))
+        }
+        assertEquals("≈ 2.9 g kosher salt", UnitConverter.convertLine("1 tsp kosher salt", UnitMode.METRIC))
+        assertEquals(
+            "≈ 2.9 g kosher salt (Diamond Crystal)",
+            UnitConverter.convertLine("1 tsp kosher salt (Diamond Crystal)", UnitMode.METRIC)
+        )
+    }
+
+    @Test
     fun usesAllSeventyDensitiesAndLeavesSeaSaltUnconverted() {
         assertEquals(1.0, UnitConverter.densityFor("water")!!, 1e-9)
         assertEquals(0.5368, UnitConverter.densityFor("bread flour")!!, 1e-9)

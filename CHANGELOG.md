@@ -12,7 +12,7 @@ All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) wil
 - Plain-text recipe sharing.
 - The last open recipe is restored at launch.
 - An update prompt that checks this repository's GitHub releases and tags. Google Play installs skip it.
-- 23 unit tests.
+- 24 unit tests.
 
 ### Changed
 - Index cards keep a fixed text size and continue on more cards. Before, text could shrink to fit.

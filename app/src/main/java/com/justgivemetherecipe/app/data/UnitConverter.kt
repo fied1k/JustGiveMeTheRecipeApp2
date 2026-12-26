@@ -130,7 +130,7 @@ object UnitConverter {
         DensityEntry("brown-sugar", "Brown sugar", 0.9003 * CUP_ML, Regex("\\bpacked brown sugar\\b|\\bbrown sugar\\b", RegexOption.IGNORE_CASE)),
         DensityEntry("powdered-sugar", "Powdered sugar", 0.47762 * CUP_ML, Regex("\\b(?:powdered|confectioners'?|icing) sugar\\b", RegexOption.IGNORE_CASE)),
         DensityEntry("granulated-sugar", "Granulated sugar", 0.84535 * CUP_ML, Regex("\\b(?:granulated|white) sugar\\b|\\bsugar\\b", RegexOption.IGNORE_CASE)),
-        DensityEntry("morton-kosher-salt", "Morton kosher salt", 0.97384 * CUP_ML, Regex("\\bmorton'?s? kosher salt\\b", RegexOption.IGNORE_CASE)),
+        DensityEntry("morton-kosher-salt", "Morton kosher salt", 0.97384 * CUP_ML, Regex("\\bmorton['\u2019]?s? kosher salt\\b|\\bkosher salt,?\\s*\\(?morton\\b", RegexOption.IGNORE_CASE)),
         DensityEntry("diamond-kosher-salt", "Diamond Crystal kosher salt", 0.58836 * CUP_ML, Regex("\\b(?:diamond crystal|diamond) kosher salt\\b|\\bkosher salt\\b", RegexOption.IGNORE_CASE)),
         // Keep sea salt unconverted via negative lookbehind matching unit-conversions.js.
         DensityEntry("table-salt", "Table salt", 1.2173 * CUP_ML, Regex("\\btable salt\\b|(?<!sea )(?<!garlic )\\bsalt\\b", RegexOption.IGNORE_CASE)),
