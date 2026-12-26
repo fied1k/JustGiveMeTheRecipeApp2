@@ -2,6 +2,34 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.3.2-android] - 2026-12-25
+
+### Added
+- One workspace with a sidebar for format, Recipe Box, settings, measures and editing. On phones it opens as a drawer.
+- Five themes: Blue Enamel, Red Gingham, Lemon Butter, Beet Pink and Chalkboard.
+- An on-screen background and sidebar color for each theme, and satin-style buttons.
+- Unit conversion for recipes (as written, grams or US volume) and a cooking unit converter.
+- Plain-text recipe sharing.
+- The last open recipe is restored at launch.
+- An update prompt that checks this repository's GitHub releases and tags. Google Play installs skip it.
+- 23 unit tests.
+
+### Changed
+- Index cards keep a fixed text size and continue on more cards. Before, text could shrink to fit.
+- Midnight Kitchen and Chalkboard print in black and white.
+- Recipe Box titles are matched without regard to case or extra spaces, and saving a duplicate asks what to do.
+- Soft Oat is the default theme.
+- Bumped `versionName` to `1.3.2` and `versionCode` to 10. This matches the extension's version; there was no 1.3.1 Android release.
+
+### Removed
+- The four-tab layout and the theme and font comparison gallery.
+- The dyslexia spacing boost. The dyslexia-friendly fonts remain.
+- Moving saved recipes between folders. Existing folder names are kept in storage.
+- The Ink-Saver Mono theme. Anyone using it moves to Editorial Clean.
+
+### Fixed
+- Cards were cut off above the navigation bar, and wide screens had doubled margins.
+
 ## [1.3.0-android] - 2026-12-16
 
 ### Added
