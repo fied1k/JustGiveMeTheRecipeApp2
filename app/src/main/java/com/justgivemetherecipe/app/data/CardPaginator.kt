@@ -1,18 +1,23 @@
 package com.justgivemetherecipe.app.data
 
 import com.justgivemetherecipe.app.model.CardFormat
+import com.justgivemetherecipe.app.model.CardHeaderDecoration
 import com.justgivemetherecipe.app.model.CardPage
 import com.justgivemetherecipe.app.model.PaginatedCardResult
 import com.justgivemetherecipe.app.model.RecipeData
 import com.justgivemetherecipe.app.model.RecipeFont
 import com.justgivemetherecipe.app.model.RecipeStepItem
+import com.justgivemetherecipe.app.model.RecipeTheme
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * Port of workspace.js renderAndFit() and buildPaginatedIndexCards().
- * Computes optimal font size for US Letter and 1-card index fits, and cleanly splits
- * overflowing 4x6 and 3x5 index cards into "Card 1 of N" pages with preserved step numbering.
+ * Computes layout typography and multi-card pagination matching extension v1.3.0:
+ * - Phone view: continuous single column at 16 pt.
+ * - Index cards (3×5, 4×6, 5×7): fixed font size and exact landscape size; overflow auto-splits onto Card 2 of N.
+ * - 8½×11 page: auto-fits 20 pt down to 9.5 pt, falling back to multi-page at 11 pt.
+ * - Red Gingham and Blue Enamel deduct header decoration vertical space from usable page height.
  */
 object CardPaginator {
 
@@ -20,80 +25,78 @@ object CardPaginator {
         recipe: RecipeData,
         format: CardFormat,
         font: RecipeFont,
-        dyslexiaBoost: Boolean
+        theme: RecipeTheme = RecipeTheme.SOFT_OAT
     ): PaginatedCardResult {
         if (format == CardFormat.PHONE_COOK) {
-            val lineH = if (dyslexiaBoost) 1.62f else 1.50f
             val page = buildSingleCardPage(recipe, isSingleCol = true)
             return PaginatedCardResult(
                 pages = listOf(page),
                 fontSizePt = 16f,
-                lineHeightMultiplier = lineH,
-                itemGapDp = if (dyslexiaBoost) 8f else 6f,
-                readoutText = "Format: ${format.fullLabel}  |  Font: 16pt"
+                lineHeightMultiplier = 1.50f,
+                itemGapDp = 6f,
+                readoutText = "16 pt • Phone view"
             )
         }
 
         if (format == CardFormat.US_LETTER) {
-            var chosenSize = format.minFsPt
+            val maxHeightPt = usableCardHeightPt(format, theme)
+            var chosenSize: Float? = null
             var s = format.maxFsPt
             while (s >= format.minFsPt - 0.01f) {
-                val estHeightPt = estimateSingleCardHeightPt(recipe, format, font, s, dyslexiaBoost)
-                // US Letter usable height ~ 10.45 in = 752 pt
-                if (estHeightPt <= 752f) {
+                val estHeightPt = estimateSingleCardHeightPt(recipe, format, font, s)
+                if (estHeightPt <= maxHeightPt) {
                     chosenSize = s
                     break
                 }
                 s = ((s - 0.5f) * 10f).toInt() / 10f
             }
-            val lineH = computeLineHeight(format, chosenSize, dyslexiaBoost)
-            val gapDp = computeItemGap(format, chosenSize)
-            val sizeDisplay = formatPt(chosenSize)
-            return PaginatedCardResult(
-                pages = listOf(buildSingleCardPage(recipe, isSingleCol = false)),
-                fontSizePt = chosenSize,
-                lineHeightMultiplier = lineH,
-                itemGapDp = gapDp,
-                readoutText = "Format: ${format.fullLabel}  |  1 Page  |  Font: ${sizeDisplay}pt"
-            )
-        }
 
-        // Index Cards (4x6, 3x5 and 5x7): strive for 1 readable card, auto-split if needed
-        val maxContentHeightPt = usableCardHeightPt(format)
-        var fitSize: Float? = null
-        var s = format.maxFsPt
-        while (s >= format.minFsPt - 0.01f) {
-            val estHeight = estimateSingleCardHeightPt(recipe, format, font, s, dyslexiaBoost)
-            if (estHeight <= maxContentHeightPt) {
-                fitSize = s
-                break
+            if (chosenSize != null) {
+                val lineH = computeLineHeight(format, chosenSize)
+                val gapDp = computeItemGap(format, chosenSize)
+                return PaginatedCardResult(
+                    pages = listOf(buildSingleCardPage(recipe, isSingleCol = false)),
+                    fontSizePt = chosenSize,
+                    lineHeightMultiplier = lineH,
+                    itemGapDp = gapDp,
+                    readoutText = "${formatPt(chosenSize)} pt • 1 page"
+                )
             }
-            s = ((s - 0.5f) * 10f).toInt() / 10f
-        }
 
-        if (fitSize != null) {
-            val lineH = computeLineHeight(format, fitSize, dyslexiaBoost)
-            val gapDp = computeItemGap(format, fitSize)
+            val multiFs = format.multiFsPt
+            val lineH = computeLineHeight(format, multiFs)
+            val gapDp = computeItemGap(format, multiFs)
+            val splitPages = buildPaginatedCards(recipe, format, font, theme, multiFs, lineH, gapDp)
+            val unit = if (splitPages.size == 1) "page" else "pages"
             return PaginatedCardResult(
-                pages = listOf(buildSingleCardPage(recipe, isSingleCol = false)),
-                fontSizePt = fitSize,
+                pages = splitPages,
+                fontSizePt = multiFs,
                 lineHeightMultiplier = lineH,
                 itemGapDp = gapDp,
-                readoutText = "Format: ${format.fullLabel}  |  1 Card  |  Font: ${formatPt(fitSize)}pt"
+                readoutText = "${formatPt(multiFs)} pt • ${splitPages.size} $unit"
             )
         }
 
-        // Auto-split across multiple cards at multiFsPt
-        val multiFs = format.multiFsPt
-        val lineH = computeLineHeight(format, multiFs, dyslexiaBoost)
-        val gapDp = computeItemGap(format, multiFs)
-        val splitPages = buildPaginatedIndexCards(recipe, format, font, multiFs, lineH, gapDp, dyslexiaBoost)
+        // Fixed index cards (3×5, 4×6, 5×7): never shrink text; auto-split across exact-size landscape cards.
+        val fixedFs = format.maxFsPt
+        val lineH = computeLineHeight(format, fixedFs)
+        val gapDp = computeItemGap(format, fixedFs)
+        val singleHeight = estimateSingleCardHeightPt(recipe, format, font, fixedFs)
+        val maxContentHeightPt = usableCardHeightPt(format, theme)
+
+        val pages = if (singleHeight <= maxContentHeightPt) {
+            listOf(buildSingleCardPage(recipe, isSingleCol = false))
+        } else {
+            buildPaginatedCards(recipe, format, font, theme, fixedFs, lineH, gapDp)
+        }
+
+        val unit = if (pages.size == 1) "card" else "cards"
         return PaginatedCardResult(
-            pages = splitPages,
-            fontSizePt = multiFs,
+            pages = pages,
+            fontSizePt = fixedFs,
             lineHeightMultiplier = lineH,
             itemGapDp = gapDp,
-            readoutText = "Format: ${format.fullLabel}  |  ${splitPages.size} Cards (Auto-Split)  |  Font: ${formatPt(multiFs)}pt"
+            readoutText = "${formatPt(fixedFs)} pt • ${pages.size} $unit"
         )
     }
 
@@ -112,31 +115,24 @@ object CardPaginator {
         )
     }
 
-    private fun buildPaginatedIndexCards(
+    private fun buildPaginatedCards(
         recipe: RecipeData,
         format: CardFormat,
         font: RecipeFont,
+        theme: RecipeTheme,
         fontSizePt: Float,
         lineH: Float,
-        gapPt: Float,
-        dyslexiaBoost: Boolean
+        gapPt: Float
     ): List<CardPage> {
         val usableWidthPt = usableCardWidthPt(format)
-        val usableHeightPt = usableCardHeightPt(format)
-        val colGapPt = when (format) {
-            CardFormat.INDEX_5X7 -> 12f
-            CardFormat.INDEX_4X6 -> 11f
-            else -> 9f
-        }
-        val leftWidthPt = (usableWidthPt - colGapPt) * format.leftColFraction
-        val rightWidthPt = (usableWidthPt - colGapPt) * (1f - format.leftColFraction)
-        val boostWidthFactor = if (dyslexiaBoost) 1.09f else 1.0f
-        val charFactor = font.widthFactor * boostWidthFactor
-
+        val usableHeightPt = usableCardHeightPt(format, theme)
+        val gap = colGapPt(format)
+        val leftWidthPt = (usableWidthPt - gap) * format.leftColFraction
+        val rightWidthPt = (usableWidthPt - gap) * (1f - format.leftColFraction)
+        val charFactor = font.widthFactor
         val sectionHeaderPt = fontSizePt * 0.85f * 1.35f + 5f
 
         class MutableCard(
-            val isFirst: Boolean,
             var isSingleCol: Boolean,
             val title: String,
             val metaText: String
@@ -205,7 +201,6 @@ object CardPaginator {
         val cards = mutableListOf<MutableCard>()
         fun spawnCard(isFirst: Boolean, singleCol: Boolean): MutableCard {
             val c = MutableCard(
-                isFirst = isFirst,
                 isSingleCol = singleCol,
                 title = if (isFirst) recipe.displayTitle else "${recipe.displayTitle} (cont.)",
                 metaText = if (isFirst) recipe.metaLine else ""
@@ -214,7 +209,6 @@ object CardPaginator {
             return c
         }
 
-        // Card 1 starts two-column: Ingredients on left, Instructions on right
         var active = spawnCard(isFirst = true, singleCol = false)
         active.ingredientsHeading = "Ingredients"
         active.stepsHeading = "Instructions"
@@ -230,20 +224,35 @@ object CardPaginator {
             }
         }
 
+        var stepCardIndex = 0
+        var activeStepCard = cards[stepCardIndex]
+        activeStepCard.stepsHeading = "Instructions"
+
         var hasStartedSteps = false
         for (step in recipe.parsedSteps) {
-            active.steps.add(step)
-            if (active.totalHeightPt() > usableHeightPt) {
-                val canSpill = active.steps.size > 1 || active.ingredients.isNotEmpty()
+            activeStepCard.steps.add(step)
+            if (activeStepCard.totalHeightPt() > usableHeightPt) {
+                val canSpill = activeStepCard.steps.size > 1 || activeStepCard.ingredients.isNotEmpty()
                 if (canSpill) {
-                    active.steps.removeAt(active.steps.lastIndex)
-                    if (active.steps.isEmpty() && active.ingredients.isNotEmpty()) {
-                        active.stepsHeading = null
-                        active.isSingleCol = true
+                    activeStepCard.steps.removeAt(activeStepCard.steps.lastIndex)
+                    // Avoid leaving an orphaned subhead at the bottom of the card.
+                    var carriedSubhead: RecipeStepItem.Subhead? = null
+                    if (step is RecipeStepItem.NumberedStep && activeStepCard.steps.lastOrNull() is RecipeStepItem.Subhead) {
+                        carriedSubhead = activeStepCard.steps.removeAt(activeStepCard.steps.lastIndex) as RecipeStepItem.Subhead
                     }
-                    active = spawnCard(isFirst = false, singleCol = true)
-                    active.stepsHeading = if (!hasStartedSteps) "Instructions" else "Instructions (cont.)"
-                    active.steps.add(step)
+                    if (activeStepCard.steps.isEmpty() && activeStepCard.ingredients.isNotEmpty()) {
+                        activeStepCard.stepsHeading = null
+                        activeStepCard.isSingleCol = true
+                    }
+                    stepCardIndex += 1
+                    activeStepCard = if (stepCardIndex < cards.size) {
+                        cards[stepCardIndex]
+                    } else {
+                        spawnCard(isFirst = false, singleCol = true)
+                    }
+                    activeStepCard.stepsHeading = if (!hasStartedSteps) "Instructions" else "Instructions (cont.)"
+                    if (carriedSubhead != null) activeStepCard.steps.add(carriedSubhead)
+                    activeStepCard.steps.add(step)
                 }
             }
             if (step is RecipeStepItem.NumberedStep) {
@@ -251,6 +260,14 @@ object CardPaginator {
             }
         }
 
+        // Collapse any card left with only one section to single column.
+        cards.forEach { c ->
+            if (c.ingredients.isEmpty() || c.steps.isEmpty()) {
+                c.isSingleCol = true
+            }
+        }
+
+        active = cards.last()
         val noteText = recipe.notes.trim()
         if (noteText.isNotEmpty()) {
             active.notesFooter = noteText
@@ -283,14 +300,12 @@ object CardPaginator {
         recipe: RecipeData,
         format: CardFormat,
         font: RecipeFont,
-        fontSizePt: Float,
-        dyslexiaBoost: Boolean
+        fontSizePt: Float
     ): Float {
         val usableW = usableCardWidthPt(format)
-        val lineH = computeLineHeight(format, fontSizePt, dyslexiaBoost)
+        val lineH = computeLineHeight(format, fontSizePt)
         val gapPt = computeItemGap(format, fontSizePt)
-        val boostWidthFactor = if (dyslexiaBoost) 1.09f else 1.0f
-        val charFactor = font.widthFactor * boostWidthFactor
+        val charFactor = font.widthFactor
 
         val titleLines = estimateLines(recipe.displayTitle, fontSizePt * 1.40f, usableW * 0.85f, charFactor)
         val headerH = titleLines * fontSizePt * 1.40f * 1.15f +
@@ -299,15 +314,9 @@ object CardPaginator {
                     fontSizePt * 0.84f * 1.28f + 4f
             } else 0f) + 10f
 
-        val colGap = when (format) {
-            CardFormat.US_LETTER -> 14f
-            CardFormat.INDEX_4X6 -> 11f
-            CardFormat.INDEX_3X5 -> 9f
-            CardFormat.INDEX_5X7 -> 12f
-            CardFormat.PHONE_COOK -> 0f
-        }
-        val leftW = (usableW - colGap) * format.leftColFraction
-        val rightW = (usableW - colGap) * (1f - format.leftColFraction)
+        val gap = colGapPt(format)
+        val leftW = (usableW - gap) * format.leftColFraction
+        val rightW = (usableW - gap) * (1f - format.leftColFraction)
         val sectionH = fontSizePt * 0.85f * 1.35f + 5f
 
         val ingH = sectionH + recipe.ingredientList.sumOf { item ->
@@ -337,41 +346,65 @@ object CardPaginator {
         return headerH + max(ingH, stepsH) + footerH
     }
 
-    private fun usableCardWidthPt(format: CardFormat): Float {
-        val padHInches = when (format) {
-            CardFormat.US_LETTER -> 0.60f
-            CardFormat.INDEX_4X6 -> 0.44f
-            CardFormat.INDEX_3X5 -> 0.36f
-            CardFormat.INDEX_5X7 -> 0.50f
-            CardFormat.PHONE_COOK -> 0.42f
-        }
-        return (format.widthInches - padHInches) * 72f
+    internal fun colGapPt(format: CardFormat): Float = when (format) {
+        CardFormat.US_LETTER -> 14f
+        CardFormat.INDEX_5X7 -> 12f
+        CardFormat.INDEX_4X6 -> 11f
+        CardFormat.INDEX_3X5 -> 9f
+        CardFormat.PHONE_COOK -> 0f
     }
 
-    private fun usableCardHeightPt(format: CardFormat): Float {
-        val padVInches = when (format) {
-            CardFormat.US_LETTER -> 0.50f
-            CardFormat.INDEX_4X6 -> 0.36f
-            CardFormat.INDEX_3X5 -> 0.28f
-            CardFormat.INDEX_5X7 -> 0.40f
-            CardFormat.PHONE_COOK -> 0.42f
-        }
-        return (format.heightInches - padVInches) * 72f
+    internal fun padHInches(format: CardFormat): Float = when (format) {
+        CardFormat.US_LETTER -> 0.60f
+        CardFormat.INDEX_5X7 -> 0.50f
+        CardFormat.INDEX_4X6 -> 0.44f
+        CardFormat.INDEX_3X5 -> 0.36f
+        CardFormat.PHONE_COOK -> 0.42f
     }
 
-    private fun computeLineHeight(format: CardFormat, sizePt: Float, dyslexiaBoost: Boolean): Float {
-        val base = when (format) {
-            CardFormat.US_LETTER -> when {
-                sizePt >= 14.5f -> 1.44f
-                sizePt >= 12f -> 1.36f
-                else -> 1.26f
+    internal fun padVInches(format: CardFormat): Float = when (format) {
+        CardFormat.US_LETTER -> 0.50f
+        CardFormat.INDEX_5X7 -> 0.40f
+        CardFormat.INDEX_4X6 -> 0.36f
+        CardFormat.INDEX_3X5 -> 0.28f
+        CardFormat.PHONE_COOK -> 0.42f
+    }
+
+    private fun usableCardWidthPt(format: CardFormat): Float =
+        (format.widthInches - padHInches(format)) * 72f
+
+    internal fun ginghamStripHeightPt(format: CardFormat): Float =
+        if (format == CardFormat.INDEX_3X5) 12f else 16f
+
+    private fun usableCardHeightPt(format: CardFormat, theme: RecipeTheme): Float {
+        val base = (format.heightInches - padVInches(format)) * 72f
+        val decorationDeduction = if (!format.isSingleColumn) {
+            when (theme.headerDecoration) {
+                CardHeaderDecoration.TOP_GINGHAM_STRIP -> ginghamStripHeightPt(format) + 5f
+                CardHeaderDecoration.FULL_BLEED_HEADER_BAND -> 8f
+                CardHeaderDecoration.NONE -> 0f
             }
-            CardFormat.INDEX_4X6 -> if (sizePt >= 11f) 1.32f else 1.26f
-            CardFormat.INDEX_3X5 -> if (sizePt >= 10f) 1.28f else 1.22f
-            CardFormat.INDEX_5X7 -> if (sizePt >= 12f) 1.34f else 1.28f
-            CardFormat.PHONE_COOK -> 1.50f
+        } else {
+            0f
         }
-        return if (dyslexiaBoost) max(base, 1.50f) else base
+        val available = base - decorationDeduction
+        return if (format.isFixedIndexCard) {
+            (available * 0.92f).coerceAtLeast(72f)
+        } else {
+            available.coerceAtLeast(72f)
+        }
+    }
+
+    private fun computeLineHeight(format: CardFormat, sizePt: Float): Float = when (format) {
+        CardFormat.US_LETTER -> when {
+            sizePt >= 14.5f -> 1.44f
+            sizePt >= 12f -> 1.36f
+            else -> 1.26f
+        }
+        CardFormat.INDEX_5X7 -> if (sizePt >= 12f) 1.34f else 1.28f
+        CardFormat.INDEX_4X6 -> if (sizePt >= 11f) 1.32f else 1.26f
+        CardFormat.INDEX_3X5 -> if (sizePt >= 10f) 1.28f else 1.22f
+        CardFormat.PHONE_COOK -> 1.50f
     }
 
     private fun computeItemGap(format: CardFormat, sizePt: Float): Float = when (format) {
@@ -380,21 +413,20 @@ object CardPaginator {
             sizePt >= 12f -> 4f
             else -> 2f
         }
+        CardFormat.INDEX_5X7 -> if (sizePt >= 12f) 3.5f else 2.5f
         CardFormat.INDEX_4X6 -> if (sizePt >= 11f) 3f else 2f
         CardFormat.INDEX_3X5 -> if (sizePt >= 10f) 2.5f else 1.5f
-        CardFormat.INDEX_5X7 -> if (sizePt >= 12f) 3.5f else 2.5f
         CardFormat.PHONE_COOK -> 6f
     }
 
     private fun estimateLines(text: String, fontSizePt: Float, maxWidthPt: Float, charFactor: Float): Int {
         if (text.isEmpty() || maxWidthPt <= 10f) return 1
-        val avgCharWidth = fontSizePt * 0.54f * charFactor
+        val avgCharWidth = fontSizePt * 0.56f * charFactor
         val charsPerLine = max(8f, maxWidthPt / avgCharWidth)
-        // Add small 12% word-wrap safety factor
-        return max(1, ceil((text.length * 1.12f) / charsPerLine).toInt())
+        return max(1, ceil((text.length * 1.14f) / charsPerLine).toInt())
     }
 
     private fun formatPt(v: Float): String {
-        return if (v % 1f == 0f) v.toInt().toString() else String.format("%.1f", v)
+        return if (v % 1f == 0f) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
     }
 }

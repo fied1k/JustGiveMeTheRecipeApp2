@@ -1,9 +1,7 @@
 package com.justgivemetherecipe.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -13,64 +11,50 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.justgivemetherecipe.app.R
+import com.justgivemetherecipe.app.model.CardHeaderDecoration
 import com.justgivemetherecipe.app.model.RecipeFont
 import com.justgivemetherecipe.app.model.RecipeTheme
 
-// App Chrome Palette — inspired by Classic Cream editorial kitchen studio
-private val TerracottaPrimary = Color(0xFF9E3B24)
-private val TerracottaLight = Color(0xFFE08E6D)
-private val WarmStageBg = Color(0xFFE9E4D9)
-private val WarmCreamSurface = Color(0xFFFFFDF9)
-private val WarmOatContainer = Color(0xFFF4F1EA)
-private val WarmBorder = Color(0xFFD5CFC2)
-private val EditorialInk = Color(0xFF1F2421)
-private val EditorialMuted = Color(0xFF555555)
-private val SageSecondary = Color(0xFF1D4E4E)
-private val SageContainer = Color(0xFFE6EFE9)
-
-private val DarkStageBg = Color(0xFF14181B)
-private val DarkCardSurface = Color(0xFF1E2428)
-private val DarkContainer = Color(0xFF272F35)
-private val DarkBorder = Color(0xFF3A444C)
-private val DarkInk = Color(0xFFECEFF1)
-private val DarkMuted = Color(0xFFB0BEC5)
+object NotebookColors {
+    val StageBackground = Color(0xFFEFE9DD)
+    val SidebarSurface = Color(0xFFFAF7F1)
+    val SidebarBorder = Color(0xFFE2D9C8)
+    val ControlSurface = Color(0xFFFFFFFF)
+    val ControlHover = Color(0xFFF4EFE4)
+    val ButtonBorder = Color(0xFFDCD2BF)
+    val InputBorder = Color(0xFFCFC4AE)
+    val PrimaryTerracotta = Color(0xFF9E3B24)
+    val PrimaryTerracottaPressed = Color(0xFF87321E)
+    val ActivePillBg = Color(0xFF2A2622)
+    val MainInk = Color(0xFF2A2622)
+    val BrandTitle = Color(0xFF5B3D22)
+    val SectionLabel = Color(0xFF7A6C57)
+    val MutedText = Color(0xFF6B5F4B)
+    val DisabledBg = Color(0xFFF3EFE6)
+    val DisabledText = Color(0xFF766C5B)
+    val BlueEnamelHeaderBg = Color(0xFF1B479C)
+    val RedGinghamRed = Color(0xFFC4202F)
+}
 
 private val LightColors = lightColorScheme(
-    primary = TerracottaPrimary,
+    primary = NotebookColors.PrimaryTerracotta,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFBE7E1),
     onPrimaryContainer = Color(0xFF4A160B),
-    secondary = SageSecondary,
+    secondary = Color(0xFF24527A),
     onSecondary = Color.White,
-    secondaryContainer = SageContainer,
-    onSecondaryContainer = Color(0xFF103131),
-    background = WarmStageBg,
-    onBackground = EditorialInk,
-    surface = WarmCreamSurface,
-    onSurface = EditorialInk,
-    surfaceVariant = WarmOatContainer,
-    onSurfaceVariant = EditorialMuted,
-    outline = WarmBorder,
-    outlineVariant = Color(0xFFE2DDD1)
-)
-
-private val DarkColors = darkColorScheme(
-    primary = TerracottaLight,
-    onPrimary = Color(0xFF3A1308),
-    primaryContainer = Color(0xFF5D2315),
-    onPrimaryContainer = Color(0xFFFFDBD0),
-    secondary = Color(0xFF80CBC4),
-    onSecondary = Color(0xFF003734),
-    secondaryContainer = Color(0xFF1B4341),
-    onSecondaryContainer = Color(0xFFB2DFDB),
-    background = DarkStageBg,
-    onBackground = DarkInk,
-    surface = DarkCardSurface,
-    onSurface = DarkInk,
-    surfaceVariant = DarkContainer,
-    onSurfaceVariant = DarkMuted,
-    outline = DarkBorder,
-    outlineVariant = Color(0xFF2D353C)
+    secondaryContainer = Color(0xFFE8EFF6),
+    onSecondaryContainer = Color(0xFF142B40),
+    background = NotebookColors.StageBackground,
+    onBackground = NotebookColors.MainInk,
+    surface = NotebookColors.SidebarSurface,
+    onSurface = NotebookColors.MainInk,
+    surfaceVariant = NotebookColors.ControlHover,
+    onSurfaceVariant = NotebookColors.MutedText,
+    outline = NotebookColors.InputBorder,
+    outlineVariant = NotebookColors.SidebarBorder,
+    error = NotebookColors.PrimaryTerracotta,
+    onError = Color.White
 )
 
 // Bundled offline FontFamilies
@@ -98,7 +82,9 @@ data class RecipeCardPalette(
     val mutedInk: Color,
     val accent: Color,
     val border: Color,
-    val isDark: Boolean
+    val isDark: Boolean,
+    val headerDecoration: CardHeaderDecoration,
+    val printsMonochrome: Boolean
 )
 
 fun RecipeTheme.toCardPalette(): RecipeCardPalette = RecipeCardPalette(
@@ -107,7 +93,9 @@ fun RecipeTheme.toCardPalette(): RecipeCardPalette = RecipeCardPalette(
     mutedInk = Color(mutedInkHex),
     accent = Color(accentHex),
     border = Color(borderHex),
-    isDark = isDark
+    isDark = isDark,
+    headerDecoration = headerDecoration,
+    printsMonochrome = printsMonochrome
 )
 
 private val AppTypography = Typography(
@@ -170,7 +158,7 @@ private val AppTypography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 15.sp,
-        letterSpacing = 0.4.sp
+        letterSpacing = 0.66.sp
     ),
     labelSmall = TextStyle(
         fontFamily = PlusJakartaFontFamily,
@@ -182,11 +170,11 @@ private val AppTypography = Typography(
 
 @Composable
 fun JustGiveMeTheRecipeTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    // Warm-paper notebook chrome stays light; dark reading themes apply per recipe card.
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = LightColors,
         typography = AppTypography,
         content = content
     )

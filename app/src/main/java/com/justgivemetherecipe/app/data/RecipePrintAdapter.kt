@@ -2,6 +2,7 @@ package com.justgivemetherecipe.app.data
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Bundle
@@ -18,6 +19,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.res.ResourcesCompat
 import com.justgivemetherecipe.app.model.CardFormat
+import com.justgivemetherecipe.app.model.CardHeaderDecoration
 import com.justgivemetherecipe.app.model.CardPage
 import com.justgivemetherecipe.app.model.PaginatedCardResult
 import com.justgivemetherecipe.app.model.RecipeFont
@@ -35,22 +37,20 @@ object RecipePrinter {
         format: CardFormat,
         theme: RecipeTheme,
         font: RecipeFont,
-        dyslexiaBoost: Boolean,
         paginated: PaginatedCardResult
     ) {
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
         val mediaSize = when (format) {
             CardFormat.INDEX_4X6 -> PrintAttributes.MediaSize.NA_INDEX_4X6.asLandscape()
             CardFormat.INDEX_3X5 -> PrintAttributes.MediaSize.NA_INDEX_3X5.asLandscape()
-            // No platform constant exists for 5x7, so define it (sizes are in mils: 5000 x 7000)
             CardFormat.INDEX_5X7 -> PrintAttributes.MediaSize("na_index_5x7", "Index 5x7", 5000, 7000).asLandscape()
             CardFormat.US_LETTER, CardFormat.PHONE_COOK -> PrintAttributes.MediaSize.NA_LETTER
         }
         val attrs = PrintAttributes.Builder()
             .setMediaSize(mediaSize)
-            .setMinMargins(PrintAttributes.Margins(180, 180, 180, 180))
+            .setMinMargins(PrintAttributes.Margins(0, 0, 0, 0))
             .setColorMode(
-                if (theme == RecipeTheme.INK_SAVER_MONO || theme == RecipeTheme.MIDNIGHT_KITCHEN) {
+                if (theme.printsMonochrome) {
                     PrintAttributes.COLOR_MODE_MONOCHROME
                 } else {
                     PrintAttributes.COLOR_MODE_COLOR
@@ -61,11 +61,20 @@ object RecipePrinter {
         val safeTitle = jobTitle.ifBlank { "JustGiveMeTheRecipe" }
         printManager.print(
             safeTitle,
-            RecipePrintAdapter(context, safeTitle, format, theme, font, dyslexiaBoost, paginated),
+            RecipePrintAdapter(context, safeTitle, format, theme, font, paginated),
             attrs
         )
     }
 }
+
+private data class PrintPalette(
+    val bgColor: Int,
+    val inkColor: Int,
+    val mutedColor: Int,
+    val accentColor: Int,
+    val borderColor: Int,
+    val decoration: CardHeaderDecoration
+)
 
 private class RecipePrintAdapter(
     private val context: Context,
@@ -73,7 +82,6 @@ private class RecipePrintAdapter(
     private val format: CardFormat,
     private val theme: RecipeTheme,
     private val font: RecipeFont,
-    private val dyslexiaBoost: Boolean,
     private val paginated: PaginatedCardResult
 ) : PrintDocumentAdapter() {
 
@@ -110,11 +118,25 @@ private class RecipePrintAdapter(
             return
         }
 
-        // Midnight Kitchen switches to Ink-Saver white/black in @media print (matching workspace.html)
-        val printTheme = if (theme == RecipeTheme.MIDNIGHT_KITCHEN) {
-            RecipeTheme.INK_SAVER_MONO
+        // Dark themes (Midnight Kitchen, Chalkboard) print crisp B&W to save ink.
+        val palette = if (theme.printsMonochrome) {
+            PrintPalette(
+                bgColor = Color.WHITE,
+                inkColor = Color.BLACK,
+                mutedColor = 0xFF333333.toInt(),
+                accentColor = Color.BLACK,
+                borderColor = 0xFFAAAAAA.toInt(),
+                decoration = CardHeaderDecoration.NONE
+            )
         } else {
-            theme
+            PrintPalette(
+                bgColor = theme.cardBgHex.toInt(),
+                inkColor = theme.inkHex.toInt(),
+                mutedColor = theme.mutedInkHex.toInt(),
+                accentColor = theme.accentHex.toInt(),
+                borderColor = theme.borderHex.toInt(),
+                decoration = theme.headerDecoration
+            )
         }
 
         val regularTf = runCatching {
@@ -137,7 +159,7 @@ private class RecipePrintAdapter(
                         pageWidth = pdfPage.info.pageWidth.toFloat(),
                         pageHeight = pdfPage.info.pageHeight.toFloat(),
                         cardPage = cardPage,
-                        printTheme = printTheme,
+                        palette = palette,
                         regularTf = regularTf,
                         boldTf = boldTf
                     )
@@ -162,129 +184,158 @@ private class RecipePrintAdapter(
         pageWidth: Float,
         pageHeight: Float,
         cardPage: CardPage,
-        printTheme: RecipeTheme,
+        palette: PrintPalette,
         regularTf: Typeface,
         boldTf: Typeface
     ) {
-        val bgColor = printTheme.cardBgHex.toInt()
-        val inkColor = printTheme.inkHex.toInt()
-        val mutedColor = printTheme.mutedInkHex.toInt()
-        val accentColor = printTheme.accentHex.toInt()
-        val borderColor = printTheme.borderHex.toInt()
-
         val marginH = when (format) {
-            CardFormat.INDEX_3X5 -> 12f
-            CardFormat.INDEX_5X7 -> 20f
-            CardFormat.INDEX_4X6 -> 16f
+            CardFormat.INDEX_3X5 -> 14f
+            CardFormat.INDEX_4X6 -> 18f
+            CardFormat.INDEX_5X7 -> 22f
             else -> 28f
         }
         val marginV = when (format) {
-            CardFormat.INDEX_3X5 -> 10f
-            CardFormat.INDEX_5X7 -> 18f
-            CardFormat.INDEX_4X6 -> 14f
+            CardFormat.INDEX_3X5 -> 12f
+            CardFormat.INDEX_4X6 -> 16f
+            CardFormat.INDEX_5X7 -> 20f
             else -> 24f
         }
 
-        // Card background
-        val bgPaint = Paint().apply { color = bgColor; style = Paint.Style.FILL }
+        val bgPaint = Paint().apply { color = palette.bgColor; style = Paint.Style.FILL }
         canvas.drawRect(0f, 0f, pageWidth, pageHeight, bgPaint)
 
-        // Subtle card outline for index cards
         if (format.isFixedIndexCard) {
             val borderPaint = Paint().apply {
-                color = borderColor
+                color = palette.borderColor
                 style = Paint.Style.STROKE
                 strokeWidth = 0.75f
             }
-            canvas.drawRect(2f, 2f, pageWidth - 2f, pageHeight - 2f, borderPaint)
+            canvas.drawRect(1.5f, 1.5f, pageWidth - 1.5f, pageHeight - 1.5f, borderPaint)
         }
 
         val contentW = (pageWidth - marginH * 2f).coerceAtLeast(100f)
         val baseFs = paginated.fontSizePt
         val lineMult = paginated.lineHeightMultiplier
         val itemGap = paginated.itemGapDp
-        val letterSpace = if (dyslexiaBoost) 0.035f else 0f
 
-        var y = marginV
-
-        // Header: Title + Page Badge
         val badgeText = if (cardPage.totalPages > 1) {
             "Card ${cardPage.pageIndex} of ${cardPage.totalPages}"
         } else ""
 
+        val isBlueBand = palette.decoration == CardHeaderDecoration.FULL_BLEED_HEADER_BAND
+        val isGingham = palette.decoration == CardHeaderDecoration.TOP_GINGHAM_STRIP
+
+        var y = marginV
+        if (isGingham) {
+            val checkSize = if (format == CardFormat.INDEX_3X5) 8f else 11f
+            val ribbonH = checkSize * 1.5f
+            drawGinghamStrip(canvas, pageWidth, ribbonH, checkSize, palette.borderColor)
+            y = ribbonH + marginV * 0.75f
+        }
+
+        val headerTextColor = if (isBlueBand) Color.WHITE else palette.accentColor
+        val headerMetaColor = if (isBlueBand) 0xFFEAF2FB.toInt() else palette.mutedColor
+
         val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColor
+            color = headerTextColor
             textSize = baseFs * 0.78f
             typeface = boldTf
-            letterSpacing = letterSpace
         }
         val badgeW = if (badgeText.isNotEmpty()) badgePaint.measureText(badgeText) + 10f else 0f
 
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColor
+            color = headerTextColor
             textSize = baseFs * 1.4f
             typeface = boldTf
-            letterSpacing = letterSpace
         }
         val titleLayout = buildLayout(cardPage.title, titlePaint, (contentW - badgeW).toInt().coerceAtLeast(60), 1.15f)
-        drawLayout(canvas, titleLayout, marginH, y)
 
-        if (badgeText.isNotEmpty()) {
-            canvas.drawText(
-                badgeText,
-                pageWidth - marginH - badgePaint.measureText(badgeText),
-                y + badgePaint.textSize,
-                badgePaint
-            )
-        }
-        y += titleLayout.height.toFloat()
-
-        if (cardPage.metaText.isNotEmpty()) {
-            y += 3f
+        val metaLayout = if (cardPage.metaText.isNotEmpty()) {
             val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = mutedColor
+                color = headerMetaColor
                 textSize = baseFs * 0.84f
                 typeface = regularTf
-                letterSpacing = letterSpace
             }
-            val metaLayout = buildLayout(cardPage.metaText, metaPaint, contentW.toInt(), 1.25f)
-            drawLayout(canvas, metaLayout, marginH, y)
-            y += metaLayout.height.toFloat()
-        }
+            buildLayout(cardPage.metaText, metaPaint, contentW.toInt(), 1.25f)
+        } else null
 
-        y += 5f
-        val accentLinePaint = Paint().apply {
-            color = accentColor
-            strokeWidth = 1.5f
+        if (isBlueBand) {
+            val bandTopPad = marginV * 0.8f
+            val bandBottomPad = 10f
+            val metaH = metaLayout?.let { 3f + it.height.toFloat() } ?: 0f
+            val bandHeight = bandTopPad + titleLayout.height.toFloat() + metaH + bandBottomPad
+            val bandPaint = Paint().apply {
+                color = 0xFF1B479C.toInt()
+                style = Paint.Style.FILL
+            }
+            canvas.drawRect(0f, 0f, pageWidth, bandHeight, bandPaint)
+
+            var hy = bandTopPad
+            drawLayout(canvas, titleLayout, marginH, hy)
+            if (badgeText.isNotEmpty()) {
+                canvas.drawText(
+                    badgeText,
+                    pageWidth - marginH - badgePaint.measureText(badgeText),
+                    hy + badgePaint.textSize,
+                    badgePaint
+                )
+            }
+            hy += titleLayout.height.toFloat()
+            if (metaLayout != null) {
+                hy += 3f
+                drawLayout(canvas, metaLayout, marginH, hy)
+            }
+            y = bandHeight + 10f
+        } else {
+            drawLayout(canvas, titleLayout, marginH, y)
+            if (badgeText.isNotEmpty()) {
+                canvas.drawText(
+                    badgeText,
+                    pageWidth - marginH - badgePaint.measureText(badgeText),
+                    y + badgePaint.textSize,
+                    badgePaint
+                )
+            }
+            y += titleLayout.height.toFloat()
+
+            if (metaLayout != null) {
+                y += 3f
+                drawLayout(canvas, metaLayout, marginH, y)
+                y += metaLayout.height.toFloat()
+            }
+
+            y += 5f
+            val accentLinePaint = Paint().apply {
+                color = palette.accentColor
+                strokeWidth = 1.5f
+            }
+            canvas.drawLine(marginH, y, pageWidth - marginH, y, accentLinePaint)
+            y += 8f
         }
-        canvas.drawLine(marginH, y, pageWidth - marginH, y, accentLinePaint)
-        y += 8f
 
         val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColor
+            color = palette.accentColor
             textSize = baseFs * 0.85f
             typeface = boldTf
-            letterSpacing = letterSpace + 0.05f
+            letterSpacing = 0.05f
         }
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = inkColor
+            color = palette.inkColor
             textSize = baseFs * 0.96f
             typeface = regularTf
-            letterSpacing = letterSpace
         }
         val subheadPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColor
+            color = palette.accentColor
             textSize = baseFs * 0.96f
             typeface = boldTf
-            letterSpacing = letterSpace
         }
         val dividerPaint = Paint().apply {
-            color = borderColor
+            color = palette.borderColor
             strokeWidth = 0.8f
         }
 
         val bodyStartY = y
-        var bodyEndY = y
+        val bodyEndY: Float
 
         if (cardPage.notesSectionItems.isNotEmpty()) {
             bodyEndY = drawIngredientsColumn(
@@ -310,7 +361,11 @@ private class RecipePrintAdapter(
             }
             bodyEndY = curY
         } else {
-            val colGap = if (format == CardFormat.US_LETTER) 16f else 11f
+            val colGap = when (format) {
+                CardFormat.US_LETTER -> 16f
+                CardFormat.INDEX_5X7 -> 12f
+                else -> 11f
+            }
             val leftW = (contentW - colGap) * format.leftColFraction
             val rightW = (contentW - colGap) * (1f - format.leftColFraction)
             val rightX = marginH + leftW + colGap
@@ -334,20 +389,52 @@ private class RecipePrintAdapter(
             bodyEndY = max(leftEnd, rightEnd)
         }
 
-        // Footer notes
         val footer = cardPage.notesFooter
         if (!footer.isNullOrBlank()) {
             val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = mutedColor
+                color = palette.mutedColor
                 textSize = baseFs * 0.82f
                 typeface = regularTf
-                letterSpacing = letterSpace
             }
             val footerLayout = buildLayout(footer, footerPaint, contentW.toInt(), 1.3f)
             val footerY = (bodyEndY + 8f).coerceAtMost(pageHeight - marginV - footerLayout.height - 6f)
             canvas.drawLine(marginH, footerY - 4f, pageWidth - marginH, footerY - 4f, dividerPaint)
             drawLayout(canvas, footerLayout, marginH, footerY)
         }
+    }
+
+    private fun drawGinghamStrip(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        checkSize: Float,
+        borderColor: Int
+    ) {
+        val whitePaint = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL }
+        canvas.drawRect(0f, 0f, width, height, whitePaint)
+
+        // #C4202F at 60% alpha (153) horizontal & vertical bands produce 3-tone gingham intersections.
+        val stripePaint = Paint().apply {
+            color = Color.argb(153, 0xC4, 0x20, 0x2F)
+            style = Paint.Style.FILL
+        }
+        val half = checkSize / 2f
+        var x = 0f
+        while (x < width) {
+            canvas.drawRect(x, 0f, (x + half).coerceAtMost(width), height, stripePaint)
+            x += checkSize
+        }
+        var y = 0f
+        while (y < height) {
+            canvas.drawRect(0f, y, width, (y + half).coerceAtMost(height), stripePaint)
+            y += checkSize
+        }
+
+        val borderPaint = Paint().apply {
+            color = borderColor
+            strokeWidth = 1f
+        }
+        canvas.drawLine(0f, height, width, height, borderPaint)
     }
 
     private fun drawIngredientsColumn(

@@ -6,49 +6,56 @@ import androidx.lifecycle.viewModelScope
 import com.justgivemetherecipe.app.data.CardPaginator
 import com.justgivemetherecipe.app.data.RecipeParser
 import com.justgivemetherecipe.app.data.RecipePreferencesRepository
+import com.justgivemetherecipe.app.data.RecipeShareFormatter
 import com.justgivemetherecipe.app.data.RecipeStorageRepository
 import com.justgivemetherecipe.app.data.RecipeWebFetcher
+import com.justgivemetherecipe.app.data.RenameRecipeResult
+import com.justgivemetherecipe.app.data.SaveRecipeResult
+import com.justgivemetherecipe.app.data.UnitConverter
 import com.justgivemetherecipe.app.data.WebFetchResult
 import com.justgivemetherecipe.app.model.CardFormat
-import com.justgivemetherecipe.app.model.GalleryViewMode
 import com.justgivemetherecipe.app.model.PaginatedCardResult
+import com.justgivemetherecipe.app.model.RecipeBoxStatus
 import com.justgivemetherecipe.app.model.RecipeData
 import com.justgivemetherecipe.app.model.RecipeFont
 import com.justgivemetherecipe.app.model.RecipeTheme
-import com.justgivemetherecipe.app.model.StudioTab
+import com.justgivemetherecipe.app.model.UnitMode
 import com.justgivemetherecipe.app.model.UrlImportState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
+import java.util.UUID
 
 data class StudioUiState(
     val recipe: RecipeData = RecipeParser.sampleTortillaRecipe(),
     val rawPasteText: String = "",
     val urlInput: String = "",
     val format: CardFormat = CardFormat.PHONE_COOK,
-    val theme: RecipeTheme = RecipeTheme.CLASSIC_CREAM,
+    val theme: RecipeTheme = RecipeTheme.SOFT_OAT,
     val font: RecipeFont = RecipeFont.SERIF,
-    val dyslexiaBoost: Boolean = false,
-    val activeTab: StudioTab = StudioTab.CARD,
-    val galleryViewMode: GalleryViewMode = GalleryViewMode.ALL_FONTS,
-    val galleryFormat: CardFormat = CardFormat.INDEX_4X6,
+    val unitMode: UnitMode = UnitMode.ORIGINAL,
+    val defaultUnitMode: UnitMode = UnitMode.ORIGINAL,
+    val selectedSavedRecipeId: String? = null,
+    val recipeBoxStatus: RecipeBoxStatus? = null,
     val urlImportState: UrlImportState = UrlImportState.Idle,
     val defaultSavedFeedback: Boolean = false,
-    val showDuplicateWarning: Boolean = false,
+    val duplicateSavePromptTitle: String? = null,
+    val showRenameDialog: Boolean = false,
+    val showRemoveConfirmDialog: Boolean = false,
     val snackbarMessage: String? = null,
     val paginated: PaginatedCardResult = CardPaginator.paginate(
         recipe = RecipeParser.sampleTortillaRecipe(),
         format = CardFormat.PHONE_COOK,
         font = RecipeFont.SERIF,
-        dyslexiaBoost = false
+        theme = RecipeTheme.SOFT_OAT
     )
 )
 
@@ -60,28 +67,39 @@ class RecipeStudioViewModel(
 
     private val _uiState = MutableStateFlow(StudioUiState())
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
-    val savedRecipes = storageRepository.savedRecipes
+    val savedRecipes: StateFlow<List<RecipeData>> = storageRepository.savedRecipes
 
     val isCurrentRecipeSaved: StateFlow<Boolean> = combine(_uiState, savedRecipes) { state, saved ->
         saved.any { it.id == state.recipe.id }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private var persistJob: Job? = null
 
     init {
         viewModelScope.launch {
-            val saved = preferencesRepository.preferencesFlow.first()
+            val savedPrefs = preferencesRepository.preferencesFlow.first()
+            val lastRecipe = storageRepository.loadLastRecipe()
+            val matchingSavedId = lastRecipe?.let { last ->
+                savedRecipes.value.firstOrNull { it.id == last.id }?.id
+            }
             _uiState.update { current ->
                 current.copy(
-                    theme = saved.theme,
-                    font = saved.font,
-                    format = saved.format,
-                    dyslexiaBoost = saved.dyslexiaBoost
+                    recipe = lastRecipe ?: current.recipe,
+                    selectedSavedRecipeId = matchingSavedId ?: current.selectedSavedRecipeId,
+                    theme = savedPrefs.theme,
+                    font = savedPrefs.font,
+                    format = savedPrefs.format,
+                    unitMode = savedPrefs.unitMode,
+                    defaultUnitMode = savedPrefs.unitMode
                 ).recalculatePagination()
             }
         }
     }
 
-    fun selectTab(tab: StudioTab) {
-        _uiState.update { it.copy(activeTab = tab) }
+    fun cycleFormat(delta: Int) {
+        val current = _uiState.value.format
+        val next = if (delta >= 0) current.next() else current.previous()
+        selectFormat(next)
     }
 
     fun selectFormat(format: CardFormat) {
@@ -89,34 +107,25 @@ class RecipeStudioViewModel(
     }
 
     fun selectTheme(theme: RecipeTheme) {
-        _uiState.update { it.copy(theme = theme) }
+        // Red Gingham changes usable card height because of its top checkered ribbon.
+        _uiState.update { it.copy(theme = theme).recalculatePagination() }
     }
 
     fun selectFont(font: RecipeFont) {
         _uiState.update { it.copy(font = font).recalculatePagination() }
     }
 
-    fun setDyslexiaBoost(enabled: Boolean) {
-        _uiState.update { it.copy(dyslexiaBoost = enabled).recalculatePagination() }
+    fun selectUnitMode(mode: UnitMode) {
+        _uiState.update { it.copy(unitMode = mode).recalculatePagination() }
     }
 
-    fun applyStyleFromGallery(theme: RecipeTheme, font: RecipeFont) {
+    fun selectDefaultUnitMode(mode: UnitMode) {
         _uiState.update {
             it.copy(
-                theme = theme,
-                font = font,
-                activeTab = StudioTab.CARD,
-                snackbarMessage = "Applied ${theme.displayName} + ${font.displayName}"
+                defaultUnitMode = mode,
+                unitMode = mode
             ).recalculatePagination()
         }
-    }
-
-    fun selectGalleryViewMode(mode: GalleryViewMode) {
-        _uiState.update { it.copy(galleryViewMode = mode) }
-    }
-
-    fun selectGalleryFormat(format: CardFormat) {
-        _uiState.update { it.copy(galleryFormat = format) }
     }
 
     fun saveCurrentAsDefault() {
@@ -126,10 +135,15 @@ class RecipeStudioViewModel(
                 theme = state.theme,
                 font = state.font,
                 format = state.format,
-                dyslexiaBoost = state.dyslexiaBoost
+                unitMode = state.defaultUnitMode
             )
-            _uiState.update { it.copy(defaultSavedFeedback = true) }
-            delay(1500)
+            _uiState.update {
+                it.copy(
+                    defaultSavedFeedback = true,
+                    recipeBoxStatus = RecipeBoxStatus("Default display settings saved.")
+                )
+            }
+            delay(2000)
             _uiState.update { it.copy(defaultSavedFeedback = false) }
         }
     }
@@ -148,27 +162,39 @@ class RecipeStudioViewModel(
     }
 
     fun updateTitle(value: String) {
-        _uiState.update { it.copy(recipe = it.recipe.copy(title = value)).recalculatePagination() }
+        updateActiveRecipe { it.copy(title = value) }
     }
 
     fun updateTimes(value: String) {
-        _uiState.update { it.copy(recipe = it.recipe.copy(times = value)).recalculatePagination() }
+        updateActiveRecipe { it.copy(times = value) }
     }
 
     fun updateYield(value: String) {
-        _uiState.update { it.copy(recipe = it.recipe.copy(yieldText = value)).recalculatePagination() }
+        updateActiveRecipe { it.copy(yieldText = value) }
     }
 
     fun updateIngredients(value: String) {
-        _uiState.update { it.copy(recipe = it.recipe.copy(ingredientsText = value)).recalculatePagination() }
+        updateActiveRecipe { it.copy(ingredientsText = value) }
     }
 
     fun updateSteps(value: String) {
-        _uiState.update { it.copy(recipe = it.recipe.copy(stepsText = value)).recalculatePagination() }
+        updateActiveRecipe { it.copy(stepsText = value) }
     }
 
     fun updateNotes(value: String) {
-        _uiState.update { it.copy(recipe = it.recipe.copy(notes = value)).recalculatePagination() }
+        updateActiveRecipe { it.copy(notes = value) }
+    }
+
+    fun updateSourceUrl(value: String) {
+        updateActiveRecipe { it.copy(sourceUrl = value) }
+    }
+
+    private fun updateActiveRecipe(transform: (RecipeData) -> RecipeData) {
+        _uiState.update { current ->
+            val updated = transform(current.recipe)
+            schedulePersistLastRecipe(updated)
+            current.copy(recipe = updated).recalculatePagination()
+        }
     }
 
     fun autoSplitPastedText() {
@@ -177,36 +203,54 @@ class RecipeStudioViewModel(
             _uiState.update { it.copy(snackbarMessage = "Paste recipe text first to auto-split.") }
             return
         }
+        val split = RecipeParser.autoSplitRawText(
+            raw,
+            RecipeData(id = UUID.randomUUID().toString())
+        )
+        schedulePersistLastRecipe(split)
         _uiState.update { current ->
-            val split = RecipeParser.autoSplitRawText(raw, current.recipe)
             current.copy(
                 recipe = split,
+                selectedSavedRecipeId = null,
                 snackbarMessage = "Split pasted text into ingredients and steps."
             ).recalculatePagination()
         }
     }
 
     fun loadSampleTortilla() {
+        val sample = RecipeParser.sampleTortillaRecipe().copy(id = UUID.randomUUID().toString())
+        schedulePersistLastRecipe(sample)
         _uiState.update { current ->
             current.copy(
-                recipe = RecipeParser.sampleTortillaRecipe(),
+                recipe = sample,
+                rawPasteText = "",
+                selectedSavedRecipeId = null,
                 urlImportState = UrlImportState.Idle,
                 snackbarMessage = "Loaded sample Flour Tortillas recipe."
             ).recalculatePagination()
         }
     }
 
-    fun cycleFormat() {
-        val formats = CardFormat.entries
-        val currentIdx = formats.indexOf(_uiState.value.format)
-        val nextIdx = (currentIdx + 1) % formats.size
-        selectFormat(formats[nextIdx])
+    fun clearRecipe() {
+        val blank = RecipeData(id = UUID.randomUUID().toString())
+        schedulePersistLastRecipe(blank)
+        _uiState.update { current ->
+            current.copy(
+                recipe = blank,
+                rawPasteText = "",
+                urlInput = "",
+                selectedSavedRecipeId = null,
+                urlImportState = UrlImportState.Idle,
+                snackbarMessage = "Cleared recipe editor."
+            ).recalculatePagination()
+        }
     }
 
     fun refitLayout() {
         _uiState.update { current ->
-            current.recalculatePagination().copy(
-                snackbarMessage = "Refit complete: ${current.paginated.readoutText}"
+            val refreshed = current.recalculatePagination()
+            refreshed.copy(
+                snackbarMessage = "Refit complete: ${refreshed.paginated.readoutText}"
             )
         }
     }
@@ -230,30 +274,37 @@ class RecipeStudioViewModel(
         viewModelScope.launch {
             when (val result = webFetcher.fetchFromUrl(targetUrl)) {
                 is WebFetchResult.ParsedRecipe -> {
+                    val fresh = result.recipe.copy(id = UUID.randomUUID().toString())
+                    schedulePersistLastRecipe(fresh)
                     _uiState.update { current ->
                         current.copy(
-                            recipe = result.recipe,
+                            recipe = fresh,
                             rawPasteText = "",
-                            urlImportState = UrlImportState.Success("Extracted \"${result.recipe.displayTitle}\""),
-                            activeTab = StudioTab.CARD,
-                            snackbarMessage = "Extracted recipe: ${result.recipe.displayTitle}"
+                            selectedSavedRecipeId = null,
+                            urlImportState = UrlImportState.Success("Extracted \"${fresh.displayTitle}\""),
+                            snackbarMessage = "Extracted recipe: ${fresh.displayTitle}"
                         ).recalculatePagination()
                     }
                 }
                 is WebFetchResult.RawTextFallback -> {
                     val autoParsed = RecipeParser.autoSplitRawText(
                         result.rawText,
-                        RecipeData(title = result.title, sourceUrl = result.sourceUrl)
+                        RecipeData(
+                            id = UUID.randomUUID().toString(),
+                            title = result.title,
+                            sourceUrl = result.sourceUrl
+                        )
                     )
+                    schedulePersistLastRecipe(autoParsed)
                     _uiState.update { current ->
                         current.copy(
                             recipe = autoParsed,
                             rawPasteText = result.rawText,
+                            selectedSavedRecipeId = null,
                             urlImportState = UrlImportState.FallbackToRaw(
-                                "No structured recipe schema found on page — loaded page text into Raw Paste for editing."
+                                "No structured recipe schema found on page — loaded text into Edit recipe."
                             ),
-                            activeTab = StudioTab.EDIT,
-                            snackbarMessage = "Page text loaded into Raw Paste for manual cleanup."
+                            snackbarMessage = "Page text loaded into Edit recipe for manual cleanup."
                         ).recalculatePagination()
                     }
                 }
@@ -279,76 +330,195 @@ class RecipeStudioViewModel(
         if (extractedUrl != null) {
             extractRecipeFromUrl(extractedUrl)
         } else {
+            val split = RecipeParser.autoSplitRawText(
+                trimmed,
+                RecipeData(id = UUID.randomUUID().toString())
+            )
+            schedulePersistLastRecipe(split)
             _uiState.update { current ->
-                val split = RecipeParser.autoSplitRawText(trimmed, RecipeData())
                 current.copy(
                     rawPasteText = trimmed,
                     recipe = split,
-                    activeTab = StudioTab.CARD,
+                    selectedSavedRecipeId = null,
                     snackbarMessage = "Imported shared recipe text."
                 ).recalculatePagination()
             }
         }
     }
 
-    fun clearSnackbar() {
-        _uiState.update { it.copy(snackbarMessage = null) }
-    }
-
-    private fun StudioUiState.recalculatePagination(): StudioUiState {
-        return copy(
-            paginated = CardPaginator.paginate(
-                recipe = recipe,
-                format = format,
-                font = font,
-                dyslexiaBoost = dyslexiaBoost
-            )
-        )
-    }
-
-    fun saveCurrentRecipe(overwriteDuplicate: Boolean = false) {
+    // Virtual Recipe Box actions
+    fun saveToRecipeBox(overwriteDuplicate: Boolean = false) {
+        val current = _uiState.value.recipe
+        if (current.title.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    recipeBoxStatus = RecipeBoxStatus("Give your recipe a title first.", isError = true),
+                    snackbarMessage = "Give your recipe a title first."
+                )
+            }
+            return
+        }
         viewModelScope.launch {
-            val success = storageRepository.saveRecipe(uiState.value.recipe, overwriteDuplicate)
-            if (success) {
-                _uiState.update { it.copy(snackbarMessage = "Recipe saved successfully.", showDuplicateWarning = false) }
-            } else {
-                _uiState.update { it.copy(showDuplicateWarning = true) }
+            when (val result = storageRepository.saveRecipe(current, overwriteExistingByTitle = overwriteDuplicate)) {
+                is SaveRecipeResult.SavedNew -> {
+                    schedulePersistLastRecipe(result.recipe)
+                    _uiState.update {
+                        it.copy(
+                            recipe = result.recipe,
+                            selectedSavedRecipeId = result.recipe.id,
+                            duplicateSavePromptTitle = null,
+                            recipeBoxStatus = RecipeBoxStatus("Saved \"${result.recipe.displayTitle}\""),
+                            snackbarMessage = "Saved to Recipe Box."
+                        )
+                    }
+                }
+                is SaveRecipeResult.UpdatedExisting -> {
+                    schedulePersistLastRecipe(result.recipe)
+                    _uiState.update {
+                        it.copy(
+                            recipe = result.recipe,
+                            selectedSavedRecipeId = result.recipe.id,
+                            duplicateSavePromptTitle = null,
+                            recipeBoxStatus = RecipeBoxStatus("Updated \"${result.recipe.displayTitle}\""),
+                            snackbarMessage = "Updated in Recipe Box."
+                        )
+                    }
+                }
+                is SaveRecipeResult.DuplicateTitle -> {
+                    _uiState.update { it.copy(duplicateSavePromptTitle = result.existingTitle) }
+                }
             }
         }
     }
 
-    fun dismissDuplicateWarning() {
-        _uiState.update { it.copy(showDuplicateWarning = false) }
-    }
-
-    fun deleteSavedRecipe(recipe: RecipeData) {
+    fun saveAsCopy() {
+        val current = _uiState.value.recipe
         viewModelScope.launch {
-            storageRepository.deleteRecipe(recipe)
-            _uiState.update { it.copy(snackbarMessage = "Recipe deleted.") }
+            val copy = storageRepository.saveCopy(current)
+            schedulePersistLastRecipe(copy)
+            _uiState.update {
+                it.copy(
+                    recipe = copy,
+                    selectedSavedRecipeId = copy.id,
+                    duplicateSavePromptTitle = null,
+                    recipeBoxStatus = RecipeBoxStatus("Saved \"${copy.displayTitle}\""),
+                    snackbarMessage = "Saved copy to Recipe Box."
+                )
+            }
         }
     }
 
-    fun renameSavedRecipe(recipe: RecipeData, newTitle: String) {
-        viewModelScope.launch {
-            val updated = recipe.copy(title = newTitle)
-            storageRepository.saveRecipe(updated, overwriteDuplicate = true)
-        }
+    fun dismissDuplicateSavePrompt() {
+        _uiState.update { it.copy(duplicateSavePromptTitle = null) }
     }
 
-    fun moveSavedRecipe(recipe: RecipeData, newFolder: String) {
-        viewModelScope.launch {
-            val updated = recipe.copy(folder = newFolder)
-            storageRepository.saveRecipe(updated, overwriteDuplicate = true)
-        }
-    }
-
-    fun loadSavedRecipe(recipe: RecipeData) {
+    fun selectSavedRecipe(id: String) {
+        val found = savedRecipes.value.firstOrNull { it.id == id } ?: return
+        schedulePersistLastRecipe(found)
         _uiState.update {
             it.copy(
-                recipe = recipe,
-                activeTab = StudioTab.CARD
+                recipe = found,
+                selectedSavedRecipeId = found.id,
+                recipeBoxStatus = RecipeBoxStatus("Opened \"${found.displayTitle}\"")
             ).recalculatePagination()
         }
+    }
+
+    fun requestRenameSelected() {
+        val id = _uiState.value.selectedSavedRecipeId ?: return
+        if (savedRecipes.value.none { it.id == id }) return
+        _uiState.update { it.copy(showRenameDialog = true) }
+    }
+
+    fun dismissRenameDialog() {
+        _uiState.update { it.copy(showRenameDialog = false) }
+    }
+
+    fun confirmRenameSelected(newTitle: String) {
+        val id = _uiState.value.selectedSavedRecipeId ?: return
+        viewModelScope.launch {
+            when (val result = storageRepository.renameRecipe(id, newTitle)) {
+                is RenameRecipeResult.Renamed -> {
+                    val renamed = result.recipe
+                    _uiState.update { current ->
+                        val updatedActive = if (current.recipe.id == renamed.id) {
+                            current.recipe.copy(title = renamed.title).also(::schedulePersistLastRecipe)
+                        } else {
+                            current.recipe
+                        }
+                        current.copy(
+                            recipe = updatedActive,
+                            showRenameDialog = false,
+                            recipeBoxStatus = RecipeBoxStatus("Renamed to \"${renamed.displayTitle}\"")
+                        ).recalculatePagination()
+                    }
+                }
+                is RenameRecipeResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            showRenameDialog = false,
+                            recipeBoxStatus = RecipeBoxStatus(result.message, isError = true)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun requestRemoveSelected() {
+        val id = _uiState.value.selectedSavedRecipeId ?: return
+        if (savedRecipes.value.none { it.id == id }) return
+        _uiState.update { it.copy(showRemoveConfirmDialog = true) }
+    }
+
+    fun dismissRemoveDialog() {
+        _uiState.update { it.copy(showRemoveConfirmDialog = false) }
+    }
+
+    fun confirmRemoveSelected() {
+        val id = _uiState.value.selectedSavedRecipeId ?: return
+        viewModelScope.launch {
+            val removed = storageRepository.deleteRecipeById(id)
+            _uiState.update {
+                it.copy(
+                    showRemoveConfirmDialog = false,
+                    selectedSavedRecipeId = null,
+                    recipeBoxStatus = removed?.let { r ->
+                        RecipeBoxStatus("Removed \"${r.displayTitle}\"")
+                    }
+                )
+            }
+        }
+    }
+
+    fun buildShareText(): String {
+        val state = _uiState.value
+        val converted = UnitConverter.applyUnitMode(state.recipe, state.unitMode)
+        return RecipeShareFormatter.format(converted)
+    }
+
+    fun clearSnackbar() {
+        _uiState.update { it.copy(snackbarMessage = null) }
+    }
+
+    private fun schedulePersistLastRecipe(recipe: RecipeData) {
+        persistJob?.cancel()
+        persistJob = viewModelScope.launch {
+            delay(300)
+            storageRepository.saveLastRecipe(recipe)
+        }
+    }
+
+    private fun StudioUiState.recalculatePagination(): StudioUiState {
+        val converted = UnitConverter.applyUnitMode(recipe, unitMode)
+        return copy(
+            paginated = CardPaginator.paginate(
+                recipe = converted,
+                format = format,
+                font = font,
+                theme = theme
+            )
+        )
     }
 
     class Factory(

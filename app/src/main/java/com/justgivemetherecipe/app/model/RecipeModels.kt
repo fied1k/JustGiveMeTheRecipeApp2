@@ -18,8 +18,8 @@ enum class CardFormat(
 ) {
     PHONE_COOK(
         id = "size-phone",
-        shortLabel = "Phone Cook",
-        fullLabel = "Phone Cook View",
+        shortLabel = "Phone view",
+        fullLabel = "Phone view",
         widthInches = 4.06f,
         heightInches = 7.08f,
         maxFsPt = 16f,
@@ -29,10 +29,49 @@ enum class CardFormat(
         isSingleColumn = true,
         isFixedIndexCard = false
     ),
+    INDEX_3X5(
+        id = "size-3x5",
+        shortLabel = "3×5 card",
+        fullLabel = "3×5 card (5\" × 3\")",
+        widthInches = 5.0f,
+        heightInches = 3.0f,
+        maxFsPt = 10.5f,
+        minFsPt = 10.5f,
+        multiFsPt = 10.5f,
+        leftColFraction = 0.38f,
+        isSingleColumn = false,
+        isFixedIndexCard = true
+    ),
+    INDEX_4X6(
+        id = "size-4x6",
+        shortLabel = "4×6 card",
+        fullLabel = "4×6 card (6\" × 4\")",
+        widthInches = 6.0f,
+        heightInches = 4.0f,
+        maxFsPt = 11.5f,
+        minFsPt = 11.5f,
+        multiFsPt = 11.5f,
+        leftColFraction = 0.36f,
+        isSingleColumn = false,
+        isFixedIndexCard = true
+    ),
+    INDEX_5X7(
+        id = "size-5x7",
+        shortLabel = "5×7 card",
+        fullLabel = "5×7 card (7\" × 5\")",
+        widthInches = 7.0f,
+        heightInches = 5.0f,
+        maxFsPt = 13f,
+        minFsPt = 13f,
+        multiFsPt = 13f,
+        leftColFraction = 0.34f,
+        isSingleColumn = false,
+        isFixedIndexCard = true
+    ),
     US_LETTER(
         id = "size-letter",
-        shortLabel = "US Letter",
-        fullLabel = "US Letter (8.5\" x 11\")",
+        shortLabel = "8½×11 page",
+        fullLabel = "8½×11 page (8.5\" × 11\")",
         widthInches = 8.5f,
         heightInches = 11.0f,
         maxFsPt = 20f,
@@ -41,50 +80,24 @@ enum class CardFormat(
         leftColFraction = 0.33f,
         isSingleColumn = false,
         isFixedIndexCard = false
-    ),
-    INDEX_4X6(
-        id = "size-4x6",
-        shortLabel = "4x6 Card",
-        fullLabel = "4x6 Index Card (6\" x 4\")",
-        widthInches = 6.0f,
-        heightInches = 4.0f,
-        maxFsPt = 13f,
-        minFsPt = 10f,
-        multiFsPt = 10.5f,
-        leftColFraction = 0.36f,
-        isSingleColumn = false,
-        isFixedIndexCard = true
-    ),
-    INDEX_3X5(
-        id = "size-3x5",
-        shortLabel = "3x5 Card",
-        fullLabel = "3x5 Index Card (5\" x 3\")",
-        widthInches = 5.0f,
-        heightInches = 3.0f,
-        maxFsPt = 11.5f,
-        minFsPt = 9f,
-        multiFsPt = 9.5f,
-        leftColFraction = 0.38f,
-        isSingleColumn = false,
-        isFixedIndexCard = true
-    ),
-    INDEX_5X7(
-        id = "size-5x7",
-        shortLabel = "5x7 Card",
-        fullLabel = "5x7 Index Card (7\" x 5\")",
-        widthInches = 7.0f,
-        heightInches = 5.0f,
-        maxFsPt = 15f,
-        minFsPt = 11f,
-        multiFsPt = 12f,
-        leftColFraction = 0.34f,
-        isSingleColumn = false,
-        isFixedIndexCard = true
     );
+
+    val positionLabel: String
+        get() = "${ordinal + 1} of ${entries.size}"
+
+    fun next(): CardFormat = entries[(ordinal + 1) % entries.size]
+
+    fun previous(): CardFormat = entries[(ordinal - 1 + entries.size) % entries.size]
 
     companion object {
         fun fromId(id: String?): CardFormat = entries.find { it.id == id } ?: PHONE_COOK
     }
+}
+
+enum class CardHeaderDecoration {
+    NONE,
+    FULL_BLEED_HEADER_BAND,
+    TOP_GINGHAM_STRIP
 }
 
 enum class RecipeTheme(
@@ -96,7 +109,9 @@ enum class RecipeTheme(
     val mutedInkHex: Long,
     val accentHex: Long,
     val borderHex: Long,
-    val isDark: Boolean = false
+    val isDark: Boolean = false,
+    val headerDecoration: CardHeaderDecoration = CardHeaderDecoration.NONE,
+    val printsMonochrome: Boolean = false
 ) {
     CLASSIC_CREAM(
         id = "theme-classic",
@@ -150,28 +165,76 @@ enum class RecipeTheme(
     ),
     MIDNIGHT_KITCHEN(
         id = "theme-midnight",
-        displayName = "Midnight Kitchen",
+        displayName = "Midnight Kitchen (Dark)",
         badge = "Dark Mode",
         cardBgHex = 0xFF1B2024,
         inkHex = 0xFFECEFF1,
         mutedInkHex = 0xFFB0BEC5,
         accentHex = 0xFFE08E6D,
         borderHex = 0xFF323B42,
-        isDark = true
+        isDark = true,
+        printsMonochrome = true
     ),
-    INK_SAVER_MONO(
-        id = "theme-mono",
-        displayName = "Ink-Saver Mono",
-        badge = "High Contrast",
-        cardBgHex = 0xFFFFFFFF,
-        inkHex = 0xFF000000,
-        mutedInkHex = 0xFF222222,
-        accentHex = 0xFF000000,
-        borderHex = 0xFFBBBBBB
+    BLUE_ENAMEL(
+        id = "theme-blue-enamel",
+        displayName = "Blue Enamel",
+        badge = "Vintage Band",
+        cardBgHex = 0xFFEAF2FB,
+        inkHex = 0xFF14213A,
+        mutedInkHex = 0xFF42506B,
+        accentHex = 0xFF1B479C,
+        borderHex = 0xFFA9C2E6,
+        headerDecoration = CardHeaderDecoration.FULL_BLEED_HEADER_BAND
+    ),
+    RED_GINGHAM(
+        id = "theme-red-gingham",
+        displayName = "Red Gingham",
+        badge = "Checkered",
+        cardBgHex = 0xFFFFFDFA,
+        inkHex = 0xFF2A1715,
+        mutedInkHex = 0xFF5F4642,
+        accentHex = 0xFFB01C2B,
+        borderHex = 0xFFEFC4C4,
+        headerDecoration = CardHeaderDecoration.TOP_GINGHAM_STRIP
+    ),
+    LEMON_BUTTER(
+        id = "theme-lemon-butter",
+        displayName = "Lemon Butter",
+        badge = "Warm Yellow",
+        cardBgHex = 0xFFFFE48A,
+        inkHex = 0xFF2A230C,
+        mutedInkHex = 0xFF584812,
+        accentHex = 0xFF1F5534,
+        borderHex = 0xFFDCB53A
+    ),
+    BEET_PINK(
+        id = "theme-beet-pink",
+        displayName = "Beet Pink",
+        badge = "Berry Card",
+        cardBgHex = 0xFFF9D5DE,
+        inkHex = 0xFF34101E,
+        mutedInkHex = 0xFF6A3448,
+        accentHex = 0xFF8C0F49,
+        borderHex = 0xFFE19FB2
+    ),
+    CHALKBOARD(
+        id = "theme-chalkboard",
+        displayName = "Chalkboard (Dark)",
+        badge = "Dark Mode",
+        cardBgHex = 0xFF24463B,
+        inkHex = 0xFFF3F5EC,
+        mutedInkHex = 0xFFC6D4C9,
+        accentHex = 0xFFFFD866,
+        borderHex = 0xFF547468,
+        isDark = true,
+        printsMonochrome = true
     );
 
     companion object {
-        fun fromId(id: String?): RecipeTheme = entries.find { it.id == id } ?: CLASSIC_CREAM
+        fun fromId(id: String?): RecipeTheme {
+            if (id == "theme-mono") return EDITORIAL_CLEAN
+            return entries.find { it.id == id } ?: SOFT_OAT
+        }
     }
 }
 
@@ -185,7 +248,7 @@ enum class RecipeFont(
 ) {
     SERIF(
         id = "font-serif",
-        displayName = "Classic Serif (Lora)",
+        displayName = "Classic Serif",
         badge = "Standard",
         isDyslexiaFriendly = false,
         fontResId = R.font.lora,
@@ -193,7 +256,7 @@ enum class RecipeFont(
     ),
     SANS(
         id = "font-sans",
-        displayName = "Editorial Sans (Jakarta)",
+        displayName = "Editorial Sans",
         badge = "Standard",
         isDyslexiaFriendly = false,
         fontResId = R.font.plus_jakarta_sans,
@@ -201,7 +264,7 @@ enum class RecipeFont(
     ),
     SLAB(
         id = "font-slab",
-        displayName = "Modern Slab (Roboto Slab)",
+        displayName = "Modern Slab",
         badge = "Standard",
         isDyslexiaFriendly = false,
         fontResId = R.font.roboto_slab,
@@ -209,7 +272,7 @@ enum class RecipeFont(
     ),
     ANDIKA(
         id = "font-opendyslexic",
-        displayName = "Andika (Dyslexia Literacy)",
+        displayName = "Andika",
         badge = "Dyslexia-Friendly",
         isDyslexiaFriendly = true,
         fontResId = R.font.andika,
@@ -233,7 +296,7 @@ enum class RecipeFont(
     ),
     VERDANA(
         id = "font-verdana",
-        displayName = "Open Sans (Wide Sans)",
+        displayName = "Open Sans",
         badge = "Dyslexia-Friendly",
         isDyslexiaFriendly = true,
         fontResId = R.font.open_sans,
@@ -244,6 +307,24 @@ enum class RecipeFont(
         fun fromId(id: String?): RecipeFont = entries.find { it.id == id } ?: SERIF
     }
 }
+
+enum class UnitMode(
+    val id: String,
+    val label: String
+) {
+    ORIGINAL("original", "As written"),
+    METRIC("metric", "Grams"),
+    US("us", "US volume");
+
+    companion object {
+        fun fromId(id: String?): UnitMode = entries.find { it.id == id } ?: ORIGINAL
+    }
+}
+
+data class RecipeBoxStatus(
+    val message: String,
+    val isError: Boolean = false
+)
 
 sealed interface RecipeStepItem {
     data class Subhead(val title: String) : RecipeStepItem
@@ -321,17 +402,4 @@ sealed interface UrlImportState {
     data class Success(val message: String) : UrlImportState
     data class FallbackToRaw(val message: String) : UrlImportState
     data class Error(val message: String) : UrlImportState
-}
-
-enum class GalleryViewMode {
-    ALL_FONTS,
-    ALL_THEMES,
-    SINGLE
-}
-
-enum class StudioTab {
-    CARD,
-    EDIT,
-    GALLERY,
-    SAVED
 }

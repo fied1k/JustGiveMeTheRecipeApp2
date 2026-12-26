@@ -3,13 +3,13 @@ package com.justgivemetherecipe.app.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.justgivemetherecipe.app.model.CardFormat
 import com.justgivemetherecipe.app.model.RecipeFont
 import com.justgivemetherecipe.app.model.RecipeTheme
+import com.justgivemetherecipe.app.model.UnitMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -18,10 +18,10 @@ private val Context.recipePrefsDataStore: DataStore<Preferences> by preferencesD
 )
 
 data class SavedStudioPreferences(
-    val theme: RecipeTheme = RecipeTheme.CLASSIC_CREAM,
+    val theme: RecipeTheme = RecipeTheme.SOFT_OAT,
     val font: RecipeFont = RecipeFont.SERIF,
     val format: CardFormat = CardFormat.PHONE_COOK,
-    val dyslexiaBoost: Boolean = false
+    val unitMode: UnitMode = UnitMode.ORIGINAL
 )
 
 class RecipePreferencesRepository(private val context: Context) {
@@ -30,7 +30,7 @@ class RecipePreferencesRepository(private val context: Context) {
         val DEFAULT_THEME = stringPreferencesKey("jgmtr_defaultTheme")
         val DEFAULT_FONT = stringPreferencesKey("jgmtr_defaultFont")
         val DEFAULT_FORMAT = stringPreferencesKey("jgmtr_defaultFormat")
-        val DYSLEXIA_BOOST = booleanPreferencesKey("jgmtr_dyslexiaBoost")
+        val DEFAULT_UNIT_MODE = stringPreferencesKey("jgmtr_defaultUnitMode")
     }
 
     val preferencesFlow: Flow<SavedStudioPreferences> =
@@ -39,7 +39,7 @@ class RecipePreferencesRepository(private val context: Context) {
                 theme = RecipeTheme.fromId(prefs[Keys.DEFAULT_THEME]),
                 font = RecipeFont.fromId(prefs[Keys.DEFAULT_FONT]),
                 format = CardFormat.fromId(prefs[Keys.DEFAULT_FORMAT]),
-                dyslexiaBoost = prefs[Keys.DYSLEXIA_BOOST] ?: false
+                unitMode = UnitMode.fromId(prefs[Keys.DEFAULT_UNIT_MODE])
             )
         }
 
@@ -47,13 +47,13 @@ class RecipePreferencesRepository(private val context: Context) {
         theme: RecipeTheme,
         font: RecipeFont,
         format: CardFormat,
-        dyslexiaBoost: Boolean
+        unitMode: UnitMode
     ) {
         context.recipePrefsDataStore.edit { prefs ->
             prefs[Keys.DEFAULT_THEME] = theme.id
             prefs[Keys.DEFAULT_FONT] = font.id
             prefs[Keys.DEFAULT_FORMAT] = format.id
-            prefs[Keys.DYSLEXIA_BOOST] = dyslexiaBoost
+            prefs[Keys.DEFAULT_UNIT_MODE] = unitMode.id
         }
     }
 }
