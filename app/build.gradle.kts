@@ -9,41 +9,40 @@ android {
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "com.justgivemetherecipe.app"
+        applicationId = "com.jgmtr.myapp"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.3.2"
+        versionCode = 12
+        versionName = "1.3.4"
+        ndk {
+            debugSymbolLevel = "SYMBOL_TABLE"
+        }
     }
 
     signingConfigs {
-        if (file("${rootDir}/debug.keystore").exists()) {
-            create("debugConfig") {
-                storeFile = file("${rootDir}/debug.keystore")
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+        create("release") {
+            val rootKeystore = file("${rootDir}/release.keystore")
+            if (rootKeystore.exists()) {
+                storeFile = rootKeystore
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "JustGiveMeRecipe2026!"
+                keyAlias = System.getenv("KEY_ALIAS") ?: "justgivemetherecipe"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: "JustGiveMeRecipe2026!"
             }
         }
     }
 
     buildTypes {
         debug {
-            if (file("${rootDir}/debug.keystore").exists()) {
-                signingConfig = signingConfigs.getByName("debugConfig")
-            } else {
-                signingConfig = signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (file("${rootDir}/debug.keystore").exists()) {
-                signingConfig = signingConfigs.getByName("debugConfig")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

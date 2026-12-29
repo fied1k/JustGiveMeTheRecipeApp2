@@ -1,5 +1,7 @@
 # Signing keys
 *.pem
+*.keystore
+*.jks
 
 # Gradle & Android build artifacts
 .gradle/
@@ -17,3 +19,4 @@ releases/
 
 # Local agent files
 .gemini/
+.scratch/

@@ -1,5 +1,6 @@
 package com.justgivemetherecipe.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -14,6 +15,7 @@ import org.json.JSONTokener
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.seconds
 
 sealed interface WebFetchResult {
     data class ParsedRecipe(val recipe: RecipeData) : WebFetchResult
@@ -48,7 +50,8 @@ class RecipeWebFetcher(
 
             // Check if Jsoup returned valid parsed recipe data
             if (result != null) {
-                val (doc, statusCode) = result
+                val doc = result.first
+                val statusCode = result.second
                 val pageTitle = doc.title().trim().ifEmpty { "Untitled Recipe" }
                 val jsonLdBlocks = doc
                     .select("script[type=\"application/ld+json\"]")
@@ -67,13 +70,12 @@ class RecipeWebFetcher(
                 // If statusCode is 200 (not blocked), attempt raw text fallback
                 if (statusCode in 200..299) {
                     doc.select("script, style, noscript, nav, footer, header, aside").remove()
-                    val rawBody = doc.body()?.wholeText()
-                        ?.lines()
-                        ?.map { it.trim() }
-                        ?.filter { it.isNotEmpty() }
-                        ?.joinToString("\n")
-                        ?.take(12_000)
-                        .orEmpty()
+                    val rawBody = doc.body().wholeText()
+                        .lines()
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .joinToString("\n")
+                        .take(12_000)
 
                     if (rawBody.isNotBlank()) {
                         return@withContext WebFetchResult.RawTextFallback(
@@ -107,13 +109,12 @@ class RecipeWebFetcher(
 
                     // Raw text fallback from WebView HTML
                     doc.select("script, style, noscript, nav, footer, header, aside").remove()
-                    val rawBody = doc.body()?.wholeText()
-                        ?.lines()
-                        ?.map { it.trim() }
-                        ?.filter { it.isNotEmpty() }
-                        ?.joinToString("\n")
-                        ?.take(12_000)
-                        .orEmpty()
+                    val rawBody = doc.body().wholeText()
+                        .lines()
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .joinToString("\n")
+                        .take(12_000)
 
                     if (rawBody.isNotBlank()) {
                         return@withContext WebFetchResult.RawTextFallback(
@@ -132,8 +133,9 @@ class RecipeWebFetcher(
         }
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
     private suspend fun fetchWithWebView(context: Context, url: String): String? = withContext(Dispatchers.Main) {
-        withTimeoutOrNull(18_000) {
+        withTimeoutOrNull(18.seconds) {
             suspendCancellableCoroutine { continuation ->
                 try {
                     val webView = WebView(context).apply {
