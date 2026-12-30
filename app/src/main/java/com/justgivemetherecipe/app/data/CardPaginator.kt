@@ -9,7 +9,6 @@ import com.justgivemetherecipe.app.model.RecipeFont
 import com.justgivemetherecipe.app.model.RecipeStepItem
 import com.justgivemetherecipe.app.model.RecipeTheme
 import java.util.Locale
-import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -18,6 +17,10 @@ import kotlin.math.max
  * - Index cards (3×5, 4×6, 5×7): fixed font size and exact landscape size; overflow auto-splits onto Card 2 of N.
  * - 8½×11 page: auto-fits 20 pt down to 9.5 pt, falling back to multi-page at 11 pt.
  * - Red Gingham and Blue Enamel deduct header decoration vertical space from usable page height.
+ *
+ * A step, ingredient or note that fits on no single card is split, and the rest starts the next card with "(cont.)".
+ * RecipeCardView and RecipePrintAdapter draw from the same page list, so [CardLayout] allows for whichever
+ * of the two needs more room.
  */
 object CardPaginator {
 
@@ -25,7 +28,8 @@ object CardPaginator {
         recipe: RecipeData,
         format: CardFormat,
         font: RecipeFont,
-        theme: RecipeTheme = RecipeTheme.SOFT_OAT
+        theme: RecipeTheme = RecipeTheme.SOFT_OAT,
+        measurer: CardTextMeasurer = ApproximateTextMeasurer
     ): PaginatedCardResult {
         if (format == CardFormat.PHONE_COOK) {
             val page = buildSingleCardPage(recipe, isSingleCol = true)
@@ -39,12 +43,10 @@ object CardPaginator {
         }
 
         if (format == CardFormat.US_LETTER) {
-            val maxHeightPt = usableCardHeightPt(format, theme)
             var chosenSize: Float? = null
             var s = format.maxFsPt
             while (s >= format.minFsPt - 0.01f) {
-                val estHeightPt = estimateSingleCardHeightPt(recipe, format, font, s)
-                if (estHeightPt <= maxHeightPt) {
+                if (CardLayout(format, font, theme, s, measurer).fitsOnOneCard(recipe)) {
                     chosenSize = s
                     break
                 }
@@ -66,7 +68,7 @@ object CardPaginator {
             val multiFs = format.multiFsPt
             val lineH = computeLineHeight(format, multiFs)
             val gapDp = computeItemGap(format, multiFs)
-            val splitPages = buildPaginatedCards(recipe, format, font, theme, multiFs, lineH, gapDp)
+            val splitPages = buildPaginatedCards(recipe, CardLayout(format, font, theme, multiFs, measurer))
             val unit = if (splitPages.size == 1) "page" else "pages"
             return PaginatedCardResult(
                 pages = splitPages,
@@ -81,13 +83,12 @@ object CardPaginator {
         val fixedFs = format.maxFsPt
         val lineH = computeLineHeight(format, fixedFs)
         val gapDp = computeItemGap(format, fixedFs)
-        val singleHeight = estimateSingleCardHeightPt(recipe, format, font, fixedFs)
-        val maxContentHeightPt = usableCardHeightPt(format, theme)
+        val layout = CardLayout(format, font, theme, fixedFs, measurer)
 
-        val pages = if (singleHeight <= maxContentHeightPt) {
+        val pages = if (layout.fitsOnOneCard(recipe)) {
             listOf(buildSingleCardPage(recipe, isSingleCol = false))
         } else {
-            buildPaginatedCards(recipe, format, font, theme, fixedFs, lineH, gapDp)
+            buildPaginatedCards(recipe, layout)
         }
 
         val unit = if (pages.size == 1) "card" else "cards"
@@ -115,235 +116,353 @@ object CardPaginator {
         )
     }
 
-    private fun buildPaginatedCards(
-        recipe: RecipeData,
-        format: CardFormat,
-        font: RecipeFont,
-        theme: RecipeTheme,
-        fontSizePt: Float,
-        lineH: Float,
-        gapPt: Float
-    ): List<CardPage> {
-        val usableWidthPt = usableCardWidthPt(format)
-        val usableHeightPt = usableCardHeightPt(format, theme)
-        val gap = colGapPt(format)
-        val leftWidthPt = (usableWidthPt - gap) * format.leftColFraction
-        val rightWidthPt = (usableWidthPt - gap) * (1f - format.leftColFraction)
-        val charFactor = font.widthFactor
-        val sectionHeaderPt = fontSizePt * 0.85f * 1.35f + 5f
+    private class MutableCard(val title: String, val metaText: String, val bodyHeightPt: Float, var isSingleCol: Boolean) {
+        val ingredients = mutableListOf<String>()
+        val steps = mutableListOf<RecipeStepItem>()
+        val notesSectionItems = mutableListOf<String>()
+        var ingredientsHeading = INGREDIENTS
+        var stepsHeading = INSTRUCTIONS
+        var notesHeading = NOTES
+        var notesFooter: String? = null
+    }
 
-        class MutableCard(
-            var isSingleCol: Boolean,
-            val title: String,
-            val metaText: String
-        ) {
-            var ingredientsHeading: String? = null
-            val ingredients = mutableListOf<String>()
-            var stepsHeading: String? = null
-            val steps = mutableListOf<RecipeStepItem>()
-            var notesFooter: String? = null
-            val notesSectionItems = mutableListOf<String>()
+    private fun buildPaginatedCards(recipe: RecipeData, layout: CardLayout): List<CardPage> {
+        // A title or times line that would crowd out the recipe is shortened, and its full text goes in the notes.
+        val overflowNotes = mutableListOf<String>()
+        val title = layout.shorten(recipe.displayTitle, layout.title, layout.headerWidthPt)
+        if (title != recipe.displayTitle) overflowNotes += recipe.displayTitle
+        val metaText = layout.shorten(recipe.metaLine, layout.meta, layout.headerWidthPt)
+        if (metaText != recipe.metaLine) overflowNotes += recipe.metaLine
+        val contTitle = layout.shorten(recipe.displayTitle, layout.title, layout.headerWidthPt, suffix = " (cont.)")
+        val contBodyPt = layout.bodyHeightPt(contTitle, "")
 
-            fun headerHeightPt(): Float {
-                val titleLines = estimateLines(title, fontSizePt * 1.38f, usableWidthPt * 0.78f, charFactor)
-                val titleH = titleLines * fontSizePt * 1.38f * 1.15f
-                val metaH = if (metaText.isNotEmpty()) {
-                    estimateLines(metaText, fontSizePt * 0.84f, usableWidthPt * 0.82f, charFactor) *
-                        fontSizePt * 0.84f * 1.25f + 3f
-                } else 0f
-                return titleH + metaH + 9f
-            }
+        val hasIngredients = recipe.ingredientList.isNotEmpty()
+        val cards = mutableListOf(
+            MutableCard(title, metaText, layout.bodyHeightPt(title, metaText), isSingleCol = !hasIngredients)
+        )
+        fun addCard(isSingleCol: Boolean): MutableCard =
+            MutableCard(contTitle, "", contBodyPt, isSingleCol).also { cards.add(it) }
 
-            fun leftHeightPt(): Float {
-                if (ingredients.isEmpty()) return 0f
-                val itemsH = ingredients.sumOf { item ->
-                    val lines = estimateLines(item, fontSizePt * 0.96f, leftWidthPt - 13f, charFactor)
-                    (lines * fontSizePt * 0.96f * lineH + gapPt).toDouble()
-                }.toFloat()
-                return sectionHeaderPt + itemsH
-            }
-
-            fun rightHeightPt(): Float {
-                if (steps.isEmpty()) return 0f
-                val colW = if (isSingleCol) usableWidthPt else rightWidthPt
-                val itemsH = steps.sumOf { item ->
-                    val h = when (item) {
-                        is RecipeStepItem.Subhead -> {
-                            val lines = estimateLines(item.title, fontSizePt * 0.96f, colW, charFactor * 1.04f)
-                            lines * fontSizePt * 0.96f * lineH + gapPt + 3f
-                        }
-                        is RecipeStepItem.NumberedStep -> {
-                            val lines = estimateLines(item.text, fontSizePt * 0.96f, colW - 17f, charFactor)
-                            lines * fontSizePt * 0.96f * lineH + gapPt
-                        }
-                    }
-                    h.toDouble()
-                }.toFloat()
-                return sectionHeaderPt + itemsH
-            }
-
-            fun footerHeightPt(): Float {
-                val note = notesFooter ?: return 0f
-                val lines = estimateLines(note, fontSizePt * 0.82f, usableWidthPt, charFactor)
-                return lines * fontSizePt * 0.82f * 1.32f + 10f
-            }
-
-            fun totalHeightPt(): Float {
-                val bodyH = if (isSingleCol) {
-                    leftHeightPt() + rightHeightPt()
-                } else {
-                    max(leftHeightPt(), rightHeightPt())
-                }
-                return headerHeightPt() + bodyH + footerHeightPt()
-            }
-        }
-
-        val cards = mutableListOf<MutableCard>()
-        fun spawnCard(isFirst: Boolean, singleCol: Boolean): MutableCard {
-            val c = MutableCard(
-                isSingleCol = singleCol,
-                title = if (isFirst) recipe.displayTitle else "${recipe.displayTitle} (cont.)",
-                metaText = if (isFirst) recipe.metaLine else ""
-            )
-            cards.add(c)
-            return c
-        }
-
-        var active = spawnCard(isFirst = true, singleCol = false)
-        active.ingredientsHeading = "Ingredients"
-        active.stepsHeading = "Instructions"
-
-        for (ing in recipe.ingredientList) {
-            active.ingredients.add(ing)
-            if (active.totalHeightPt() > usableHeightPt && active.ingredients.size > 1) {
-                active.ingredients.removeAt(active.ingredients.lastIndex)
-                active = spawnCard(isFirst = false, singleCol = false)
-                active.ingredientsHeading = "Ingredients (cont.)"
-                active.stepsHeading = "Instructions"
-                active.ingredients.add(ing)
-            }
-        }
-
-        var stepCardIndex = 0
-        var activeStepCard = cards[stepCardIndex]
-        activeStepCard.stepsHeading = "Instructions"
-
-        var hasStartedSteps = false
-        for (step in recipe.parsedSteps) {
-            activeStepCard.steps.add(step)
-            if (activeStepCard.totalHeightPt() > usableHeightPt) {
-                val canSpill = activeStepCard.steps.size > 1 || activeStepCard.ingredients.isNotEmpty()
-                if (canSpill) {
-                    activeStepCard.steps.removeAt(activeStepCard.steps.lastIndex)
-                    // Avoid leaving an orphaned subhead at the bottom of the card.
-                    var carriedSubhead: RecipeStepItem.Subhead? = null
-                    if (step is RecipeStepItem.NumberedStep && activeStepCard.steps.lastOrNull() is RecipeStepItem.Subhead) {
-                        carriedSubhead = activeStepCard.steps.removeAt(activeStepCard.steps.lastIndex) as RecipeStepItem.Subhead
-                    }
-                    if (activeStepCard.steps.isEmpty() && activeStepCard.ingredients.isNotEmpty()) {
-                        activeStepCard.stepsHeading = null
-                        activeStepCard.isSingleCol = true
-                    }
-                    stepCardIndex += 1
-                    activeStepCard = if (stepCardIndex < cards.size) {
-                        cards[stepCardIndex]
-                    } else {
-                        spawnCard(isFirst = false, singleCol = true)
-                    }
-                    activeStepCard.stepsHeading = if (!hasStartedSteps) "Instructions" else "Instructions (cont.)"
-                    if (carriedSubhead != null) activeStepCard.steps.add(carriedSubhead)
-                    activeStepCard.steps.add(step)
-                }
-            }
-            if (step is RecipeStepItem.NumberedStep) {
-                hasStartedSteps = true
-            }
-        }
-
+        placeIngredients(recipe.ingredientList, layout, cards.first(), contBodyPt) { addCard(isSingleCol = false) }
+        cards.forEach { if (it.ingredients.isEmpty()) it.isSingleCol = true }
+        placeSteps(recipe.parsedSteps, layout, cards, contBodyPt) { addCard(isSingleCol = true) }
         // Collapse any card left with only one section to single column.
-        cards.forEach { c ->
-            if (c.ingredients.isEmpty() || c.steps.isEmpty()) {
-                c.isSingleCol = true
-            }
-        }
+        cards.forEach { if (it.steps.isEmpty()) it.isSingleCol = true }
 
-        active = cards.last()
-        val noteText = recipe.notes.trim()
+        val noteText = (overflowNotes + recipe.notes.trim()).filter { it.isNotEmpty() }.joinToString("\n")
         if (noteText.isNotEmpty()) {
-            active.notesFooter = noteText
-            if (active.totalHeightPt() > usableHeightPt) {
-                active.notesFooter = null
-                active = spawnCard(isFirst = false, singleCol = true)
-                active.notesSectionItems.add(noteText)
+            val last = cards.last()
+            if (layout.bodyUsedPt(last) + layout.footerHeightPt(noteText) <= last.bodyHeightPt) {
+                last.notesFooter = noteText
+            } else {
+                placeNotes(noteText, layout) { addCard(isSingleCol = true) }
             }
         }
 
-        val total = cards.size
         return cards.mapIndexed { idx, c ->
             CardPage(
                 pageIndex = idx + 1,
-                totalPages = total,
+                totalPages = cards.size,
                 title = c.title,
                 metaText = c.metaText,
                 isSingleColumn = c.isSingleCol,
-                ingredientsHeading = c.ingredientsHeading?.takeIf { c.ingredients.isNotEmpty() },
+                ingredientsHeading = c.ingredientsHeading.takeIf { c.ingredients.isNotEmpty() },
                 ingredients = c.ingredients.toList(),
-                stepsHeading = c.stepsHeading?.takeIf { c.steps.isNotEmpty() },
+                stepsHeading = c.stepsHeading.takeIf { c.steps.isNotEmpty() },
                 steps = c.steps.toList(),
                 notesFooter = c.notesFooter,
+                notesHeading = c.notesHeading.takeIf { c.notesSectionItems.isNotEmpty() },
                 notesSectionItems = c.notesSectionItems.toList()
             )
         }
     }
 
-    private fun estimateSingleCardHeightPt(
-        recipe: RecipeData,
-        format: CardFormat,
-        font: RecipeFont,
-        fontSizePt: Float
-    ): Float {
-        val usableW = usableCardWidthPt(format)
-        val lineH = computeLineHeight(format, fontSizePt)
-        val gapPt = computeItemGap(format, fontSizePt)
-        val charFactor = font.widthFactor
-
-        val titleLines = estimateLines(recipe.displayTitle, fontSizePt * 1.40f, usableW * 0.85f, charFactor)
-        val headerH = titleLines * fontSizePt * 1.40f * 1.15f +
-            (if (recipe.metaLine.isNotEmpty()) {
-                estimateLines(recipe.metaLine, fontSizePt * 0.84f, usableW, charFactor) *
-                    fontSizePt * 0.84f * 1.28f + 4f
-            } else 0f) + 10f
-
-        val gap = colGapPt(format)
-        val leftW = (usableW - gap) * format.leftColFraction
-        val rightW = (usableW - gap) * (1f - format.leftColFraction)
-        val sectionH = fontSizePt * 0.85f * 1.35f + 5f
-
-        val ingH = sectionH + recipe.ingredientList.sumOf { item ->
-            val lines = estimateLines(item, fontSizePt * 0.96f, leftW - 13f, charFactor)
-            (lines * fontSizePt * 0.96f * lineH + gapPt).toDouble()
-        }.toFloat()
-
-        val stepsH = sectionH + recipe.parsedSteps.sumOf { step ->
-            val h = when (step) {
-                is RecipeStepItem.Subhead -> {
-                    val lines = estimateLines(step.title, fontSizePt * 0.96f, rightW, charFactor * 1.04f)
-                    lines * fontSizePt * 0.96f * lineH + gapPt + 3f
-                }
-                is RecipeStepItem.NumberedStep -> {
-                    val lines = estimateLines(step.text, fontSizePt * 0.96f, rightW - 17f, charFactor)
-                    lines * fontSizePt * 0.96f * lineH + gapPt
-                }
+    private fun placeIngredients(
+        ingredients: List<String>,
+        layout: CardLayout,
+        firstCard: MutableCard,
+        contBodyPt: Float,
+        addCard: () -> MutableCard
+    ) {
+        val queue = ArrayDeque(ingredients)
+        var card = firstCard
+        fun nextCard() {
+            card = addCard().apply { ingredientsHeading = "$INGREDIENTS (cont.)" }
+        }
+        while (queue.isNotEmpty()) {
+            val item = queue.removeFirst()
+            val width = layout.bulletTextWidthPt(layout.leftWidthPt)
+            val roomPt = card.bodyHeightPt - layout.ingredientsHeightPt(card)
+            if (layout.itemHeightPt(item, width) <= roomPt) {
+                card.ingredients.add(item)
+                continue
             }
-            h.toDouble()
-        }.toFloat()
+            val isFresh = card.ingredients.isEmpty()
+            val freshRoomPt = contBodyPt - layout.headingHeightPt("$INGREDIENTS (cont.)", layout.leftWidthPt)
+            val lines = layout.bodyLinesThatFit(roomPt)
+            if (isFresh || (lines >= MIN_SPLIT_LINES && layout.itemHeightPt(item, width) > freshRoomPt)) {
+                val (head, rest) = layout.split(item, layout.body, width, lines)
+                card.ingredients.add(head)
+                if (rest != null) queue.addFirst(rest)
+            } else {
+                queue.addFirst(item)
+            }
+            if (queue.isNotEmpty()) nextCard()
+        }
+    }
 
-        val footerH = if (recipe.notes.isNotBlank()) {
-            val lines = estimateLines(recipe.notes.trim(), fontSizePt * 0.82f, usableW, charFactor)
-            lines * fontSizePt * 0.82f * 1.32f + 12f
-        } else 0f
+    private fun placeSteps(
+        steps: List<RecipeStepItem>,
+        layout: CardLayout,
+        cards: List<MutableCard>,
+        contBodyPt: Float,
+        addCard: () -> MutableCard
+    ) {
+        val queue = ArrayDeque(steps)
+        var index = 0
+        var hasStartedSteps = false
+        while (queue.isNotEmpty()) {
+            val card = if (index < cards.size) cards[index] else addCard()
+            if (card.steps.isEmpty()) {
+                card.stepsHeading = if (hasStartedSteps) "$INSTRUCTIONS (cont.)" else INSTRUCTIONS
+            }
+            val columnPt = layout.stepsColumnPt(card)
+            val roomPt = card.bodyHeightPt - layout.stepsHeightPt(card)
+            val isFresh = card.steps.isEmpty() && card.ingredients.isEmpty()
 
-        return headerH + max(ingH, stepsH) + footerH
+            // A subhead stays with the start of the step under it, unless even an empty card can't hold both.
+            val neededPt = if (isFresh) {
+                layout.stepHeightPt(queue.first(), columnPt)
+            } else {
+                heightWithFollowingStepPt(queue, layout, columnPt)
+            }
+            if (neededPt <= roomPt) {
+                card.steps.add(queue.removeFirst())
+                hasStartedSteps = true
+                continue
+            }
+
+            val item = queue.removeFirst()
+            val next = cards.getOrNull(index + 1)
+            val nextColumnPt = next?.let { layout.stepsColumnPt(it) } ?: layout.contentWidthPt
+            val nextRoomPt = contBodyPt - layout.headingHeightPt("$INSTRUCTIONS (cont.)", nextColumnPt)
+            val fitsOnNext = layout.stepHeightPt(item, nextColumnPt) <= nextRoomPt
+            val lines = layout.bodyLinesThatFit(roomPt)
+            val isStep = item is RecipeStepItem.NumberedStep
+            val isUnderSubhead = card.steps.lastOrNull() is RecipeStepItem.Subhead
+            if (isFresh || (isStep && lines >= MIN_SPLIT_LINES && (isUnderSubhead || !fitsOnNext))) {
+                val (head, rest) = layout.splitStep(item, columnPt, lines)
+                card.steps.add(head)
+                hasStartedSteps = true
+                if (rest != null) queue.addFirst(rest)
+            } else {
+                queue.addFirst(item)
+            }
+            index++
+        }
+    }
+
+    private fun heightWithFollowingStepPt(queue: List<RecipeStepItem>, layout: CardLayout, columnPt: Float): Float {
+        var height = 0f
+        for (item in queue) {
+            val itemHeight = layout.stepHeightPt(item, columnPt)
+            if (item is RecipeStepItem.Subhead) {
+                height += itemHeight
+            } else {
+                return height + if (height == 0f) itemHeight else minOf(itemHeight, layout.bodyLinesHeightPt(MIN_SPLIT_LINES))
+            }
+        }
+        return height
+    }
+
+    private fun placeNotes(noteText: String, layout: CardLayout, addCard: () -> MutableCard) {
+        var remaining: String? = noteText
+        var heading = NOTES
+        while (remaining != null) {
+            val card = addCard().apply { notesHeading = heading }
+            val roomPt = card.bodyHeightPt - layout.headingHeightPt(heading, layout.contentWidthPt)
+            val width = layout.bulletTextWidthPt(layout.contentWidthPt)
+            val (head, rest) = layout.split(remaining, layout.body, width, layout.bodyLinesThatFit(roomPt))
+            card.notesSectionItems.add(head)
+            remaining = rest
+            heading = "$NOTES (cont.)"
+        }
+    }
+
+    /** Text size, line height and weight of one kind of card text. */
+    private class TextRole(val sizePt: Float, val lineHeight: Float, val bold: Boolean)
+
+    /**
+     * Room available on one card, in points. The screen and the printer use slightly different margins and
+     * spacing, so each value here is the larger of the two.
+     */
+    private class CardLayout(
+        private val format: CardFormat,
+        private val font: RecipeFont,
+        private val theme: RecipeTheme,
+        fontSizePt: Float,
+        private val measurer: CardTextMeasurer
+    ) {
+        val title = TextRole(fontSizePt * 1.40f, 1.15f, bold = true)
+        val meta = TextRole(fontSizePt * 0.84f, 1.26f, bold = false)
+        val body = TextRole(fontSizePt * 0.96f, computeLineHeight(format, fontSizePt), bold = false)
+        private val subhead = TextRole(body.sizePt, body.lineHeight, bold = true)
+        private val heading = TextRole(fontSizePt * 0.85f, SECTION_LINE_HEIGHT, bold = true)
+        private val badge = TextRole(fontSizePt * 0.78f, 1.2f, bold = true)
+        private val footer = TextRole(fontSizePt * 0.82f, 1.32f, bold = false)
+        private val gapPt = computeItemGap(format, fontSizePt)
+
+        private val marginVPt = max(padVInches(format) * 36f, printMarginVPt(format))
+        val contentWidthPt = format.widthInches * 72f - 2f * max(padHInches(format) * 36f, printMarginHPt(format))
+        val leftWidthPt = (contentWidthPt - colGapPt(format)) * format.leftColFraction
+        private val rightWidthPt = (contentWidthPt - colGapPt(format)) * (1f - format.leftColFraction)
+
+        /** Leaves room for the "Card 1 of 2" badge beside the title. */
+        val headerWidthPt = contentWidthPt - textWidthPt("Card 88 of 88", badge) - 11f
+
+        private fun textWidthPt(text: String, role: TextRole): Float =
+            measurer.widthEm(text, font, role.bold) * role.sizePt
+
+        private fun lineEnds(text: String, role: TextRole, widthPt: Float): List<Int> =
+            LineWrapper.lineEnds(text, widthPt * WIDTH_SAFETY / role.sizePt) { measurer.widthEm(it, font, role.bold) }
+
+        private fun linesHeightPt(lines: Int, role: TextRole): Float =
+            ((lines - 1) * role.lineHeight + max(role.lineHeight, measurer.naturalLineHeightEm(font, role.bold))) * role.sizePt
+
+        private fun textHeightPt(text: String, role: TextRole, widthPt: Float): Float =
+            linesHeightPt(lineEnds(text, role, widthPt).size, role)
+
+        /** Height between the header and the bottom margin. */
+        fun bodyHeightPt(titleText: String, metaText: String, widthPt: Float = headerWidthPt): Float {
+            val textPt = textHeightPt(titleText, title, widthPt) +
+                if (metaText.isEmpty()) 0f else textHeightPt(metaText, meta, widthPt) + 3f
+            val spacingPt = when (theme.headerDecoration) {
+                CardHeaderDecoration.NONE -> marginVPt + 13f
+                CardHeaderDecoration.FULL_BLEED_HEADER_BAND -> marginVPt * 0.8f + 20f
+                CardHeaderDecoration.TOP_GINGHAM_STRIP ->
+                    ginghamStripHeightPt(format) + 0.5f + max(7f, printMarginVPt(format) * 0.75f) + 13f
+            }
+            return format.heightInches * 72f - spacingPt - textPt - marginVPt - 1f
+        }
+
+        fun headingHeightPt(text: String, columnPt: Float): Float {
+            // Headings are drawn in capitals with a little letter spacing.
+            val spacedWidthPt = columnPt / (1f + 0.06f / 0.6f)
+            return textHeightPt(text.uppercase(), heading, spacedWidthPt) + 9f
+        }
+
+        fun bulletTextWidthPt(columnPt: Float): Float =
+            columnPt - max(textWidthPt("•", body) + 5f, body.sizePt * PRINT_BULLET_INDENT_EM)
+
+        private fun stepTextWidthPt(number: Int, columnPt: Float): Float =
+            columnPt - max(max(16f, body.sizePt * PRINT_NUMBER_INDENT_EM), textWidthPt("$number.", subhead) + 3.5f)
+
+        fun itemHeightPt(text: String, widthPt: Float): Float = textHeightPt(text, body, widthPt) + gapPt
+
+        fun stepHeightPt(item: RecipeStepItem, columnPt: Float): Float = when (item) {
+            is RecipeStepItem.Subhead -> textHeightPt(item.title, subhead, columnPt) + gapPt + 2.5f
+            is RecipeStepItem.NumberedStep -> itemHeightPt(item.text, stepTextWidthPt(item.number, columnPt))
+        }
+
+        fun stepsColumnPt(card: MutableCard): Float = if (card.isSingleCol) contentWidthPt else rightWidthPt
+
+        fun ingredientsHeightPt(card: MutableCard): Float {
+            val width = bulletTextWidthPt(leftWidthPt)
+            return headingHeightPt(card.ingredientsHeading, leftWidthPt) +
+                card.ingredients.fold(0f) { sum, item -> sum + itemHeightPt(item, width) }
+        }
+
+        fun stepsHeightPt(card: MutableCard): Float = stepsHeightPt(card.stepsHeading, card.steps, stepsColumnPt(card))
+
+        private fun stepsHeightPt(headingText: String, steps: List<RecipeStepItem>, columnPt: Float): Float =
+            headingHeightPt(headingText, columnPt) + steps.fold(0f) { sum, item -> sum + stepHeightPt(item, columnPt) }
+
+        fun bodyUsedPt(card: MutableCard): Float = max(
+            if (card.ingredients.isEmpty()) 0f else ingredientsHeightPt(card),
+            if (card.steps.isEmpty()) 0f else stepsHeightPt(card)
+        )
+
+        fun footerHeightPt(text: String): Float = textHeightPt(text, footer, contentWidthPt) + 14f
+
+        fun bodyLinesHeightPt(lines: Int): Float = linesHeightPt(lines, body) + gapPt
+
+        /** Lines of body text that fit in [heightPt], counting at least one so that every card makes progress. */
+        fun bodyLinesThatFit(heightPt: Float): Int {
+            var lines = 1
+            while (bodyLinesHeightPt(lines + 1) <= heightPt) lines++
+            return lines
+        }
+
+        fun fitsOnOneCard(recipe: RecipeData): Boolean {
+            val ingredientWidth = bulletTextWidthPt(leftWidthPt)
+            val leftPt = headingHeightPt(INGREDIENTS, leftWidthPt) +
+                recipe.ingredientList.fold(0f) { sum, item -> sum + itemHeightPt(item, ingredientWidth) }
+            val rightPt = stepsHeightPt(INSTRUCTIONS, recipe.parsedSteps, rightWidthPt)
+            val notes = recipe.notes.trim()
+            val footerPt = if (notes.isEmpty()) 0f else footerHeightPt(notes)
+            return max(leftPt, rightPt) + footerPt <= bodyHeightPt(recipe.displayTitle, recipe.metaLine, contentWidthPt)
+        }
+
+        /** Cuts [text] so it fits in [maxLines], at a sentence end when one is close enough. */
+        fun split(text: String, role: TextRole, widthPt: Float, maxLines: Int): Pair<String, String?> {
+            val ends = lineEnds(text, role, widthPt)
+            if (ends.size <= maxLines) return text to null
+            // Don't leave a single short line for the next card.
+            val lines = if (ends.size - maxLines == 1 && maxLines > MIN_SPLIT_LINES) maxLines - 1 else maxLines
+            val lineCut = ends[lines - 1]
+            val sentenceCut = SENTENCE_END.findAll(text.substring(0, lineCut)).lastOrNull()?.let { it.range.last + 1 }
+            val cut = sentenceCut?.takeIf { it * 2 >= lineCut } ?: lineCut
+            return text.substring(0, cut).trimEnd() to CONT_PREFIX + text.substring(cut).removePrefix(CONT_PREFIX).trimStart()
+        }
+
+        fun splitStep(item: RecipeStepItem, columnPt: Float, maxLines: Int): Pair<RecipeStepItem, RecipeStepItem?> =
+            when (item) {
+                is RecipeStepItem.Subhead -> split(item.title, subhead, columnPt, maxLines).let { (head, rest) ->
+                    RecipeStepItem.Subhead(head) to rest?.let { RecipeStepItem.Subhead(it) }
+                }
+                is RecipeStepItem.NumberedStep ->
+                    split(item.text, body, stepTextWidthPt(item.number, columnPt), maxLines).let { (head, rest) ->
+                        item.copy(text = head) to rest?.let { item.copy(text = it) }
+                    }
+            }
+
+        /** Returns [text] plus [suffix], ended early with an ellipsis if it needs more than [MAX_HEADER_LINES]. */
+        fun shorten(text: String, role: TextRole, widthPt: Float, suffix: String = ""): String {
+            if (lineEnds(text + suffix, role, widthPt).size <= MAX_HEADER_LINES) return text + suffix
+            var end = lineEnds(text, role, widthPt).let { it[minOf(MAX_HEADER_LINES, it.size) - 1] }
+            while (end > 1 && lineEnds(text.take(end).trimEnd() + "…" + suffix, role, widthPt).size > MAX_HEADER_LINES) end--
+            if (text[end - 1].isHighSurrogate()) end--
+            return text.take(end).trimEnd() + "…" + suffix
+        }
+    }
+
+    private const val INGREDIENTS = "Ingredients"
+    private const val INSTRUCTIONS = "Instructions"
+    private const val NOTES = "Notes & Nutrition"
+    private const val CONT_PREFIX = "(cont.)\u00A0"
+    private const val MIN_SPLIT_LINES = 3
+    private const val MAX_HEADER_LINES = 3
+
+    /** Wraps slightly early, so small differences between devices never add a line that wasn't counted. */
+    private const val WIDTH_SAFETY = 0.98f
+    private val SENTENCE_END = Regex("[.!?][\"”')]?[ \\t\\n]")
+
+    internal const val SECTION_LINE_HEIGHT = 1.2f
+    internal const val PRINT_BULLET_INDENT_EM = 0.9f
+    internal const val PRINT_NUMBER_INDENT_EM = 1.45f
+
+    internal fun printMarginHPt(format: CardFormat): Float = when (format) {
+        CardFormat.INDEX_3X5 -> 14f
+        CardFormat.INDEX_4X6 -> 18f
+        CardFormat.INDEX_5X7 -> 22f
+        else -> 28f
+    }
+
+    internal fun printMarginVPt(format: CardFormat): Float = when (format) {
+        CardFormat.INDEX_3X5 -> 12f
+        CardFormat.INDEX_4X6 -> 16f
+        CardFormat.INDEX_5X7 -> 20f
+        else -> 24f
     }
 
     internal fun colGapPt(format: CardFormat): Float = when (format) {
@@ -370,30 +489,8 @@ object CardPaginator {
         CardFormat.PHONE_COOK -> 0.42f
     }
 
-    private fun usableCardWidthPt(format: CardFormat): Float =
-        (format.widthInches - padHInches(format)) * 72f
-
     internal fun ginghamStripHeightPt(format: CardFormat): Float =
         if (format == CardFormat.INDEX_3X5) 12f else 16f
-
-    private fun usableCardHeightPt(format: CardFormat, theme: RecipeTheme): Float {
-        val base = (format.heightInches - padVInches(format)) * 72f
-        val decorationDeduction = if (!format.isSingleColumn) {
-            when (theme.headerDecoration) {
-                CardHeaderDecoration.TOP_GINGHAM_STRIP -> ginghamStripHeightPt(format) + 5f
-                CardHeaderDecoration.FULL_BLEED_HEADER_BAND -> 8f
-                CardHeaderDecoration.NONE -> 0f
-            }
-        } else {
-            0f
-        }
-        val available = base - decorationDeduction
-        return if (format.isFixedIndexCard) {
-            (available * 0.92f).coerceAtLeast(72f)
-        } else {
-            available.coerceAtLeast(72f)
-        }
-    }
 
     private fun computeLineHeight(format: CardFormat, sizePt: Float): Float = when (format) {
         CardFormat.US_LETTER -> when {
@@ -417,13 +514,6 @@ object CardPaginator {
         CardFormat.INDEX_4X6 -> if (sizePt >= 11f) 3f else 2f
         CardFormat.INDEX_3X5 -> if (sizePt >= 10f) 2.5f else 1.5f
         CardFormat.PHONE_COOK -> 6f
-    }
-
-    private fun estimateLines(text: String, fontSizePt: Float, maxWidthPt: Float, charFactor: Float): Int {
-        if (text.isEmpty() || maxWidthPt <= 10f) return 1
-        val avgCharWidth = fontSizePt * 0.56f * charFactor
-        val charsPerLine = max(8f, maxWidthPt / avgCharWidth)
-        return max(1, ceil((text.length * 1.14f) / charsPerLine).toInt())
     }
 
     private fun formatPt(v: Float): String {

@@ -188,18 +188,8 @@ private class RecipePrintAdapter(
         regularTf: Typeface,
         boldTf: Typeface
     ) {
-        val marginH = when (format) {
-            CardFormat.INDEX_3X5 -> 14f
-            CardFormat.INDEX_4X6 -> 18f
-            CardFormat.INDEX_5X7 -> 22f
-            else -> 28f
-        }
-        val marginV = when (format) {
-            CardFormat.INDEX_3X5 -> 12f
-            CardFormat.INDEX_4X6 -> 16f
-            CardFormat.INDEX_5X7 -> 20f
-            else -> 24f
-        }
+        val marginH = CardPaginator.printMarginHPt(format)
+        val marginV = CardPaginator.printMarginVPt(format)
 
         val bgPaint = Paint().apply { color = palette.bgColor; style = Paint.Style.FILL }
         canvas.drawRect(0f, 0f, pageWidth, pageHeight, bgPaint)
@@ -248,7 +238,7 @@ private class RecipePrintAdapter(
             textSize = baseFs * 1.4f
             typeface = boldTf
         }
-        val titleLayout = buildLayout(cardPage.title, titlePaint, (contentW - badgeW).toInt().coerceAtLeast(60), 1.15f)
+        val titleLayout = buildLayout(cardPage.title, titlePaint, (contentW - badgeW).coerceAtLeast(60f), 1.15f)
 
         val metaLayout = if (cardPage.metaText.isNotEmpty()) {
             val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -256,14 +246,14 @@ private class RecipePrintAdapter(
                 textSize = baseFs * 0.84f
                 typeface = regularTf
             }
-            buildLayout(cardPage.metaText, metaPaint, contentW.toInt(), 1.25f)
+            buildLayout(cardPage.metaText, metaPaint, contentW, 1.25f)
         } else null
 
         if (isBlueBand) {
             val bandTopPad = marginV * 0.8f
             val bandBottomPad = 10f
-            val metaH = metaLayout?.let { 3f + it.height.toFloat() } ?: 0f
-            val bandHeight = bandTopPad + titleLayout.height.toFloat() + metaH + bandBottomPad
+            val metaH = metaLayout?.let { 3f + it.height } ?: 0f
+            val bandHeight = bandTopPad + titleLayout.height + metaH + bandBottomPad
             val bandPaint = Paint().apply {
                 color = 0xFF1B479C.toInt()
                 style = Paint.Style.FILL
@@ -280,7 +270,7 @@ private class RecipePrintAdapter(
                     badgePaint
                 )
             }
-            hy += titleLayout.height.toFloat()
+            hy += titleLayout.height
             if (metaLayout != null) {
                 hy += 3f
                 drawLayout(canvas, metaLayout, marginH, hy)
@@ -296,12 +286,12 @@ private class RecipePrintAdapter(
                     badgePaint
                 )
             }
-            y += titleLayout.height.toFloat()
+            y += titleLayout.height
 
             if (metaLayout != null) {
                 y += 3f
                 drawLayout(canvas, metaLayout, marginH, y)
-                y += metaLayout.height.toFloat()
+                y += metaLayout.height
             }
 
             y += 5f
@@ -340,7 +330,7 @@ private class RecipePrintAdapter(
         if (cardPage.notesSectionItems.isNotEmpty()) {
             bodyEndY = drawIngredientsColumn(
                 canvas, marginH, bodyStartY, contentW,
-                "Notes & Nutrition", cardPage.notesSectionItems,
+                cardPage.notesHeading ?: "Notes & Nutrition", cardPage.notesSectionItems,
                 sectionPaint, bodyPaint, dividerPaint, lineMult, itemGap
             )
         } else if (cardPage.isSingleColumn) {
@@ -361,11 +351,7 @@ private class RecipePrintAdapter(
             }
             bodyEndY = curY
         } else {
-            val colGap = when (format) {
-                CardFormat.US_LETTER -> 16f
-                CardFormat.INDEX_5X7 -> 12f
-                else -> 11f
-            }
+            val colGap = CardPaginator.colGapPt(format)
             val leftW = (contentW - colGap) * format.leftColFraction
             val rightW = (contentW - colGap) * (1f - format.leftColFraction)
             val rightX = marginH + leftW + colGap
@@ -396,8 +382,8 @@ private class RecipePrintAdapter(
                 textSize = baseFs * 0.82f
                 typeface = regularTf
             }
-            val footerLayout = buildLayout(footer, footerPaint, contentW.toInt(), 1.3f)
-            val footerY = (bodyEndY + 8f).coerceAtMost(pageHeight - marginV - footerLayout.height - 6f)
+            val footerLayout = buildLayout(footer, footerPaint, contentW, 1.3f)
+            val footerY = (bodyEndY + 8f).coerceAtMost(pageHeight - marginV - footerLayout.height - 2f)
             canvas.drawLine(marginH, footerY - 4f, pageWidth - marginH, footerY - 4f, dividerPaint)
             drawLayout(canvas, footerLayout, marginH, footerY)
         }
@@ -451,16 +437,19 @@ private class RecipePrintAdapter(
         itemGap: Float
     ): Float {
         var y = startY
-        val headLayout = buildLayout(heading.uppercase(), sectionPaint, width.toInt().coerceAtLeast(40), 1.2f)
+        val headLayout = buildLayout(heading.uppercase(), sectionPaint, width.coerceAtLeast(40f), CardPaginator.SECTION_LINE_HEIGHT)
         drawLayout(canvas, headLayout, x, y)
         y += headLayout.height + 2f
         canvas.drawLine(x, y, x + width, y, dividerPaint)
         y += 5f
 
-        val bulletIndent = bodyPaint.textSize * 0.9f
+        val bulletIndent = max(
+            bodyPaint.textSize * CardPaginator.PRINT_BULLET_INDENT_EM,
+            bodyPaint.measureText("•") + 5f
+        )
         for (item in items) {
             canvas.drawText("•", x, y + bodyPaint.textSize * 0.9f, bodyPaint)
-            val layout = buildLayout(item, bodyPaint, (width - bulletIndent).toInt().coerceAtLeast(30), lineMult)
+            val layout = buildLayout(item, bodyPaint, (width - bulletIndent).coerceAtLeast(30f), lineMult)
             drawLayout(canvas, layout, x + bulletIndent, y)
             y += layout.height + itemGap
         }
@@ -482,24 +471,27 @@ private class RecipePrintAdapter(
         itemGap: Float
     ): Float {
         var y = startY
-        val headLayout = buildLayout(heading.uppercase(), sectionPaint, width.toInt().coerceAtLeast(40), 1.2f)
+        val headLayout = buildLayout(heading.uppercase(), sectionPaint, width.coerceAtLeast(40f), CardPaginator.SECTION_LINE_HEIGHT)
         drawLayout(canvas, headLayout, x, y)
         y += headLayout.height + 2f
         canvas.drawLine(x, y, x + width, y, dividerPaint)
         y += 5f
 
-        val numIndent = bodyPaint.textSize * 1.45f
         for (step in steps) {
             when (step) {
                 is RecipeStepItem.Subhead -> {
                     y += 2f
-                    val layout = buildLayout(step.title, subheadPaint, width.toInt().coerceAtLeast(30), lineMult)
+                    val layout = buildLayout(step.title, subheadPaint, width.coerceAtLeast(30f), lineMult)
                     drawLayout(canvas, layout, x, y)
                     y += layout.height + itemGap
                 }
                 is RecipeStepItem.NumberedStep -> {
+                    val numIndent = max(
+                        bodyPaint.textSize * CardPaginator.PRINT_NUMBER_INDENT_EM,
+                        bodyPaint.measureText("${step.number}.") + 3.5f
+                    )
                     canvas.drawText("${step.number}.", x, y + bodyPaint.textSize * 0.9f, bodyPaint)
-                    val layout = buildLayout(step.text, bodyPaint, (width - numIndent).toInt().coerceAtLeast(30), lineMult)
+                    val layout = buildLayout(step.text, bodyPaint, (width - numIndent).coerceAtLeast(30f), lineMult)
                     drawLayout(canvas, layout, x + numIndent, y)
                     y += layout.height + itemGap
                 }
@@ -508,23 +500,43 @@ private class RecipePrintAdapter(
         return y
     }
 
-    private fun buildLayout(text: String, paint: TextPaint, width: Int, lineMult: Float): StaticLayout {
-        return StaticLayout.Builder
-            .obtain(text, 0, text.length, paint, width.coerceAtLeast(10))
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setLineSpacing(0f, lineMult)
-            .setIncludePad(false)
-            .build()
+    /** Text laid out at [LAYOUT_SCALE] times its size, because Android rounds every line to whole units. */
+    private class PrintText(val layout: StaticLayout) {
+        val height: Float get() = layout.height / LAYOUT_SCALE
     }
 
-    private fun drawLayout(canvas: Canvas, layout: StaticLayout, x: Float, y: Float) {
+    /** [lineMult] is a multiple of the text size, as on screen, and not of the font's own line height. */
+    private fun buildLayout(text: String, paint: TextPaint, width: Float, lineMult: Float): PrintText {
+        val scaledPaint = TextPaint(paint).apply {
+            textSize = paint.textSize * LAYOUT_SCALE
+            isLinearText = true
+            isSubpixelText = true
+        }
+        val fontMetrics = scaledPaint.fontMetricsInt
+        val extraSpacing = scaledPaint.textSize * lineMult - (fontMetrics.descent - fontMetrics.ascent)
+        return PrintText(
+            StaticLayout.Builder
+                .obtain(text, 0, text.length, scaledPaint, (width.coerceAtLeast(10f) * LAYOUT_SCALE).toInt())
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(extraSpacing, 1f)
+                .setIncludePad(false)
+                .build()
+        )
+    }
+
+    private fun drawLayout(canvas: Canvas, text: PrintText, x: Float, y: Float) {
         canvas.save()
         canvas.translate(x, y)
-        layout.draw(canvas)
+        canvas.scale(1f / LAYOUT_SCALE, 1f / LAYOUT_SCALE)
+        text.layout.draw(canvas)
         canvas.restore()
     }
 
     private fun isPageInRanges(pageIndex: Int, ranges: Array<out PageRange>): Boolean {
         return ranges.any { pageIndex in it.start..it.end }
+    }
+
+    private companion object {
+        const val LAYOUT_SCALE = 8f
     }
 }

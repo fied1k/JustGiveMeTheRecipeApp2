@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.justgivemetherecipe.app.data.CardPaginator
+import com.justgivemetherecipe.app.data.CardTextMeasurer
 import com.justgivemetherecipe.app.data.RecipeParser
 import com.justgivemetherecipe.app.data.RecipePreferencesRepository
 import com.justgivemetherecipe.app.data.RecipeShareFormatter
@@ -62,7 +63,8 @@ data class StudioUiState(
 class RecipeStudioViewModel(
     private val preferencesRepository: RecipePreferencesRepository,
     private val webFetcher: RecipeWebFetcher,
-    private val storageRepository: RecipeStorageRepository
+    private val storageRepository: RecipeStorageRepository,
+    private val textMeasurer: CardTextMeasurer
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StudioUiState())
@@ -491,6 +493,16 @@ class RecipeStudioViewModel(
         }
     }
 
+    /** Phone view is one endless page, so it prints on letter pages instead of running off the first one. */
+    fun buildPrintState(): StudioUiState {
+        val state = _uiState.value
+        return if (state.format == CardFormat.PHONE_COOK) {
+            state.copy(format = CardFormat.US_LETTER).recalculatePagination()
+        } else {
+            state
+        }
+    }
+
     fun buildShareText(): String {
         val state = _uiState.value
         val converted = UnitConverter.applyUnitMode(state.recipe, state.unitMode)
@@ -516,7 +528,8 @@ class RecipeStudioViewModel(
                 recipe = converted,
                 format = format,
                 font = font,
-                theme = theme
+                theme = theme,
+                measurer = textMeasurer
             )
         )
     }
@@ -524,11 +537,12 @@ class RecipeStudioViewModel(
     class Factory(
         private val preferencesRepository: RecipePreferencesRepository,
         private val webFetcher: RecipeWebFetcher,
-        private val storageRepository: RecipeStorageRepository
+        private val storageRepository: RecipeStorageRepository,
+        private val textMeasurer: CardTextMeasurer
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return RecipeStudioViewModel(preferencesRepository, webFetcher, storageRepository) as T
+            return RecipeStudioViewModel(preferencesRepository, webFetcher, storageRepository, textMeasurer) as T
         }
     }
 }

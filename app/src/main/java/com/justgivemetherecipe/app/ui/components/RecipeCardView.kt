@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -29,7 +31,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.justgivemetherecipe.app.data.CardPaginator
@@ -133,6 +137,18 @@ fun RecipeCardView(
             16.dp
         }
         val sectionScale = if (isFixed) ptScale else 1f
+        // Without its own line height a heading keeps the app's 22 sp, which takes card space that the page breaks don't count.
+        val headingLineHeight = if (isFixed) {
+            (effectiveBaseSp * 0.84f * CardPaginator.SECTION_LINE_HEIGHT).sp
+        } else {
+            TextUnit.Unspecified
+        }
+        // Unrounded letter widths wrap the same on every screen, so lines match the page breaks.
+        val cardTextStyle = if (isFixed) {
+            LocalTextStyle.current.copy(textMotion = TextMotion.Animated)
+        } else {
+            LocalTextStyle.current
+        }
         val isBlueBand = palette.headerDecoration == CardHeaderDecoration.FULL_BLEED_HEADER_BAND
         val isGingham = palette.headerDecoration == CardHeaderDecoration.TOP_GINGHAM_STRIP
 
@@ -159,114 +175,86 @@ fun RecipeCardView(
                     .background(palette.cardBg)
             }
 
-            Column(modifier = innerColModifier) {
-                if (isGingham) {
-                    GinghamRibbon(
-                        height = ribbonHeight,
-                        borderColor = palette.border
-                    )
-                }
-
-                // Header: Blue Enamel full-bleed band OR classic underlined header
-                if (isBlueBand) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(NotebookColors.BlueEnamelHeaderBg)
-                            .padding(
-                                start = padH,
-                                end = padH,
-                                top = padV * 0.8f,
-                                bottom = if (isFixed) (7f * ptScale).dp else 12.dp
-                            )
-                    ) {
-                        CardHeaderText(
-                            page = page,
-                            fontFamily = fontFamily,
-                            effectiveBaseSp = effectiveBaseSp,
-                            titleColor = Color.White,
-                            metaColor = Color(0xFFEAF2FB),
-                            badgeColor = Color.White,
-                            metaGap = (2.5f * sectionScale).dp
+            CompositionLocalProvider(LocalTextStyle provides cardTextStyle) {
+                Column(modifier = innerColModifier) {
+                    if (isGingham) {
+                        GinghamRibbon(
+                            height = ribbonHeight,
+                            borderColor = palette.border
                         )
                     }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = padH,
-                                end = padH,
-                                top = if (isGingham) (if (isFixed) (5f * ptScale).dp else 12.dp) else padV
+
+                    // Header: Blue Enamel full-bleed band OR classic underlined header
+                    if (isBlueBand) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(NotebookColors.BlueEnamelHeaderBg)
+                                .padding(
+                                    start = padH,
+                                    end = padH,
+                                    top = padV * 0.8f,
+                                    bottom = if (isFixed) (7f * ptScale).dp else 12.dp
+                                )
+                        ) {
+                            CardHeaderText(
+                                page = page,
+                                fontFamily = fontFamily,
+                                effectiveBaseSp = effectiveBaseSp,
+                                titleColor = Color.White,
+                                metaColor = Color(0xFFEAF2FB),
+                                badgeColor = Color.White,
+                                metaGap = (2.5f * sectionScale).dp,
+                                isFixed = isFixed
                             )
-                    ) {
-                        CardHeaderText(
-                            page = page,
-                            fontFamily = fontFamily,
-                            effectiveBaseSp = effectiveBaseSp,
-                            titleColor = palette.accent,
-                            metaColor = palette.mutedInk,
-                            badgeColor = palette.accent,
-                            metaGap = (2.5f * sectionScale).dp
-                        )
-                        Spacer(modifier = Modifier.height(if (isFixed) (4f * ptScale).dp else 6.dp))
-                        HorizontalDivider(thickness = 1.5.dp, color = palette.accent)
-                    }
-                }
-
-                val bodyTopPad = if (isFixed) {
-                    if (isBlueBand) (7f * ptScale).dp else (6f * ptScale).dp
-                } else {
-                    if (isBlueBand) 12.dp else 9.dp
-                }
-
-                val bodyContent: @Composable () -> Unit = {
-                    if (page.notesSectionItems.isNotEmpty()) {
-                        IngredientsBlock(
-                            heading = "Notes & Nutrition",
-                            items = page.notesSectionItems,
-                            palette = palette,
-                            fontFamily = fontFamily,
-                            baseSp = effectiveBaseSp,
-                            lineMult = lineHeightMultiplier,
-                            itemSpacing = itemSpacing,
-                            scale = sectionScale
-                        )
-                    } else if (page.isSingleColumn) {
-                        Column(verticalArrangement = Arrangement.spacedBy(if (isFixed) (8f * ptScale).dp else 12.dp)) {
-                            if (page.ingredientsHeading != null && page.ingredients.isNotEmpty()) {
-                                IngredientsBlock(
-                                    heading = page.ingredientsHeading,
-                                    items = page.ingredients,
-                                    palette = palette,
-                                    fontFamily = fontFamily,
-                                    baseSp = effectiveBaseSp,
-                                    lineMult = lineHeightMultiplier,
-                                    itemSpacing = itemSpacing,
-                                    scale = sectionScale
-                                )
-                            }
-                            if (page.stepsHeading != null && page.steps.isNotEmpty()) {
-                                StepsBlock(
-                                    heading = page.stepsHeading,
-                                    steps = page.steps,
-                                    palette = palette,
-                                    fontFamily = fontFamily,
-                                    baseSp = effectiveBaseSp,
-                                    lineMult = lineHeightMultiplier,
-                                    itemSpacing = itemSpacing,
-                                    scale = sectionScale
-                                )
-                            }
                         }
                     } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(colGap),
-                            verticalAlignment = Alignment.Top
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = padH,
+                                    end = padH,
+                                    top = if (isGingham) (if (isFixed) (5f * ptScale).dp else 12.dp) else padV
+                                )
                         ) {
-                            if (page.ingredientsHeading != null && page.ingredients.isNotEmpty()) {
-                                Column(modifier = Modifier.weight(format.leftColFraction)) {
+                            CardHeaderText(
+                                page = page,
+                                fontFamily = fontFamily,
+                                effectiveBaseSp = effectiveBaseSp,
+                                titleColor = palette.accent,
+                                metaColor = palette.mutedInk,
+                                badgeColor = palette.accent,
+                                metaGap = (2.5f * sectionScale).dp,
+                                isFixed = isFixed
+                            )
+                            Spacer(modifier = Modifier.height(if (isFixed) (4f * ptScale).dp else 6.dp))
+                            HorizontalDivider(thickness = 1.5.dp, color = palette.accent)
+                        }
+                    }
+
+                    val bodyTopPad = if (isFixed) {
+                        if (isBlueBand) (7f * ptScale).dp else (6f * ptScale).dp
+                    } else {
+                        if (isBlueBand) 12.dp else 9.dp
+                    }
+
+                    val bodyContent: @Composable () -> Unit = {
+                        if (page.notesSectionItems.isNotEmpty()) {
+                            IngredientsBlock(
+                                heading = page.notesHeading ?: "Notes & Nutrition",
+                                items = page.notesSectionItems,
+                                palette = palette,
+                                fontFamily = fontFamily,
+                                baseSp = effectiveBaseSp,
+                                lineMult = lineHeightMultiplier,
+                                itemSpacing = itemSpacing,
+                                scale = sectionScale,
+                                headingLineHeight = headingLineHeight
+                            )
+                        } else if (page.isSingleColumn) {
+                            Column(verticalArrangement = Arrangement.spacedBy(if (isFixed) (8f * ptScale).dp else 12.dp)) {
+                                if (page.ingredientsHeading != null && page.ingredients.isNotEmpty()) {
                                     IngredientsBlock(
                                         heading = page.ingredientsHeading,
                                         items = page.ingredients,
@@ -275,12 +263,11 @@ fun RecipeCardView(
                                         baseSp = effectiveBaseSp,
                                         lineMult = lineHeightMultiplier,
                                         itemSpacing = itemSpacing,
-                                        scale = sectionScale
+                                        scale = sectionScale,
+                                        headingLineHeight = headingLineHeight
                                     )
                                 }
-                            }
-                            if (page.stepsHeading != null && page.steps.isNotEmpty()) {
-                                Column(modifier = Modifier.weight(1f - format.leftColFraction)) {
+                                if (page.stepsHeading != null && page.steps.isNotEmpty()) {
                                     StepsBlock(
                                         heading = page.stepsHeading,
                                         steps = page.steps,
@@ -289,68 +276,106 @@ fun RecipeCardView(
                                         baseSp = effectiveBaseSp,
                                         lineMult = lineHeightMultiplier,
                                         itemSpacing = itemSpacing,
-                                        scale = sectionScale
+                                        scale = sectionScale,
+                                        headingLineHeight = headingLineHeight
                                     )
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(colGap),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                if (page.ingredientsHeading != null && page.ingredients.isNotEmpty()) {
+                                    Column(modifier = Modifier.weight(format.leftColFraction)) {
+                                        IngredientsBlock(
+                                            heading = page.ingredientsHeading,
+                                            items = page.ingredients,
+                                            palette = palette,
+                                            fontFamily = fontFamily,
+                                            baseSp = effectiveBaseSp,
+                                            lineMult = lineHeightMultiplier,
+                                            itemSpacing = itemSpacing,
+                                            scale = sectionScale,
+                                            headingLineHeight = headingLineHeight
+                                        )
+                                    }
+                                }
+                                if (page.stepsHeading != null && page.steps.isNotEmpty()) {
+                                    Column(modifier = Modifier.weight(1f - format.leftColFraction)) {
+                                        StepsBlock(
+                                            heading = page.stepsHeading,
+                                            steps = page.steps,
+                                            palette = palette,
+                                            fontFamily = fontFamily,
+                                            baseSp = effectiveBaseSp,
+                                            lineMult = lineHeightMultiplier,
+                                            itemSpacing = itemSpacing,
+                                            scale = sectionScale,
+                                            headingLineHeight = headingLineHeight
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                if (isFixed) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(
-                                start = padH,
-                                end = padH,
-                                top = bodyTopPad,
-                                bottom = if (page.notesFooter.isNullOrBlank()) padV else (4f * ptScale).dp
-                            )
-                    ) {
-                        bodyContent()
-                    }
-                    if (!page.notesFooter.isNullOrBlank()) {
+                    if (isFixed) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(
+                                    start = padH,
+                                    end = padH,
+                                    top = bodyTopPad,
+                                    bottom = if (page.notesFooter.isNullOrBlank()) padV else (4f * ptScale).dp
+                                )
+                        ) {
+                            bodyContent()
+                        }
+                        if (!page.notesFooter.isNullOrBlank()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = padH, end = padH, bottom = padV)
+                            ) {
+                                HorizontalDivider(thickness = 1.dp, color = palette.border)
+                                Spacer(modifier = Modifier.height((4f * ptScale).dp))
+                                Text(
+                                    text = page.notesFooter,
+                                    fontFamily = fontFamily,
+                                    fontSize = (effectiveBaseSp * 0.82f).sp,
+                                    lineHeight = (effectiveBaseSp * 0.82f * 1.32f).sp,
+                                    color = palette.mutedInk
+                                )
+                            }
+                        }
+                    } else {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = padH, end = padH, bottom = padV)
+                                .padding(
+                                    start = padH,
+                                    end = padH,
+                                    top = bodyTopPad,
+                                    bottom = padV
+                                )
                         ) {
-                            HorizontalDivider(thickness = 1.dp, color = palette.border)
-                            Spacer(modifier = Modifier.height((4f * ptScale).dp))
-                            Text(
-                                text = page.notesFooter,
-                                fontFamily = fontFamily,
-                                fontSize = (effectiveBaseSp * 0.82f).sp,
-                                lineHeight = (effectiveBaseSp * 0.82f * 1.32f).sp,
-                                color = palette.mutedInk
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = padH,
-                                end = padH,
-                                top = bodyTopPad,
-                                bottom = padV
-                            )
-                    ) {
-                        bodyContent()
-                        if (!page.notesFooter.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            HorizontalDivider(thickness = 1.dp, color = palette.border)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = page.notesFooter,
-                                fontFamily = fontFamily,
-                                fontSize = (effectiveBaseSp * 0.82f).sp,
-                                lineHeight = (effectiveBaseSp * 0.82f * 1.35f).sp,
-                                color = palette.mutedInk
-                            )
+                            bodyContent()
+                            if (!page.notesFooter.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                HorizontalDivider(thickness = 1.dp, color = palette.border)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = page.notesFooter,
+                                    fontFamily = fontFamily,
+                                    fontSize = (effectiveBaseSp * 0.82f).sp,
+                                    lineHeight = (effectiveBaseSp * 0.82f * 1.35f).sp,
+                                    color = palette.mutedInk
+                                )
+                            }
                         }
                     }
                 }
@@ -367,7 +392,8 @@ private fun CardHeaderText(
     titleColor: Color,
     metaColor: Color,
     badgeColor: Color,
-    metaGap: Dp
+    metaGap: Dp,
+    isFixed: Boolean
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -402,6 +428,7 @@ private fun CardHeaderText(
                 fontFamily = fontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = (effectiveBaseSp * 0.78f).sp,
+                lineHeight = if (isFixed) (effectiveBaseSp * 0.78f * 1.2f).sp else TextUnit.Unspecified,
                 color = badgeColor,
                 modifier = Modifier.padding(top = 1.dp)
             )
@@ -455,13 +482,15 @@ private fun SectionHeading(
     palette: RecipeCardPalette,
     fontFamily: FontFamily,
     baseSp: Float,
-    scale: Float
+    scale: Float,
+    lineHeight: TextUnit
 ) {
     Text(
         text = text.uppercase(),
         fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = (baseSp * 0.84f).sp,
+        lineHeight = lineHeight,
         letterSpacing = (baseSp * 0.05f).sp,
         color = palette.accent
     )
@@ -479,10 +508,11 @@ private fun IngredientsBlock(
     baseSp: Float,
     lineMult: Float,
     itemSpacing: Dp,
-    scale: Float
+    scale: Float,
+    headingLineHeight: TextUnit
 ) {
     Column {
-        SectionHeading(heading, palette, fontFamily, baseSp, scale)
+        SectionHeading(heading, palette, fontFamily, baseSp, scale, headingLineHeight)
         Column(verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
             items.forEach { ingredient ->
                 Row(verticalAlignment = Alignment.Top) {
@@ -517,10 +547,11 @@ private fun StepsBlock(
     baseSp: Float,
     lineMult: Float,
     itemSpacing: Dp,
-    scale: Float
+    scale: Float,
+    headingLineHeight: TextUnit
 ) {
     Column {
-        SectionHeading(heading, palette, fontFamily, baseSp, scale)
+        SectionHeading(heading, palette, fontFamily, baseSp, scale, headingLineHeight)
         Column(verticalArrangement = Arrangement.spacedBy(itemSpacing)) {
             steps.forEach { step ->
                 when (step) {

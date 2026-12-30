@@ -385,6 +385,7 @@ data class CardPage(
     val stepsHeading: String? = null,
     val steps: List<RecipeStepItem> = emptyList(),
     val notesFooter: String? = null,
+    val notesHeading: String? = null,
     val notesSectionItems: List<String> = emptyList()
 )
 

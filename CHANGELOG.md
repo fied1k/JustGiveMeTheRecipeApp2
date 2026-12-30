@@ -2,6 +2,21 @@
 
 All notable changes to **JustGiveMeTheRecipe** (formerly Recipe Card Studio) will be documented in this file.
 
+## [1.3.5-android] - 2026-12-30
+
+### Fixed
+- Text was cut off at the bottom of index cards and never continued on the next card. A step, ingredient or note that fits on no single card is now split, and the rest starts the next card with "(cont.)". Page breaks use the real width of the chosen font instead of an estimate.
+- Section headings on index cards took more height than planned, and more again with a large system font size.
+- Printed cards lost more text than the preview, because printed lines were taller than on screen. Print and preview now use the same line height.
+- Phone view printed as a single page, so long recipes ran off the bottom. It now prints in the 8½×11 layout.
+
+### Changed
+- A title or times line longer than three lines is shortened on index cards, and its full text goes in the notes.
+- Bumped `versionName` to `1.3.5` and `versionCode` to 13.
+
+### Added
+- Tests that check that no recipe text is lost on any card size, font or theme.
+
 ## [1.3.2-android] - 2026-12-25
 
 ### Added

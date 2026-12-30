@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.justgivemetherecipe.app.data.AndroidCardTextMeasurer
 import com.justgivemetherecipe.app.data.RecipePreferencesRepository
 import com.justgivemetherecipe.app.data.RecipePrinter
 import com.justgivemetherecipe.app.data.RecipeStorageRepository
@@ -23,7 +24,8 @@ class MainActivity : ComponentActivity() {
         RecipeStudioViewModel.Factory(
             preferencesRepository = RecipePreferencesRepository(applicationContext),
             webFetcher = RecipeWebFetcher(applicationContext),
-            storageRepository = RecipeStorageRepository(applicationContext)
+            storageRepository = RecipeStorageRepository(applicationContext),
+            textMeasurer = AndroidCardTextMeasurer(applicationContext)
         )
     }
 
@@ -44,7 +46,7 @@ class MainActivity : ComponentActivity() {
                 StudioScreen(
                     viewModel = viewModel,
                     onPrintRecipe = {
-                        val state = viewModel.uiState.value
+                        val state = viewModel.buildPrintState()
                         RecipePrinter.printRecipe(
                             context = this,
                             jobTitle = state.recipe.displayTitle,
