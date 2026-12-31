@@ -20,3 +20,4 @@ releases/
 # Local agent files
 .gemini/
 .scratch/
+tmp/
